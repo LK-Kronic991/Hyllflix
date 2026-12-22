@@ -30,3 +30,6 @@ which is not in this repository). More detail: `hyllflix-rs/README.md` and `RUST
 
 The installer includes [mpv](https://mpv.io) (GPLv2+, with FFmpeg); see
 `hyllflix-rs/src-tauri/licenses/MPV-NOTICE.txt` for where to get its source.
+
+<img width="648" height="389" alt="Hyllflix-dash" src="https://github.com/user-attachments/assets/eaf016c4-8962-4c7f-beb6-b1276e8d9480" />
+
