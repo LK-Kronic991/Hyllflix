@@ -1,0 +1,14 @@
+HyllFlix plays video with mpv, which is shipped unmodified in this folder (mpv.exe, d3dcompiler_43.dll, mpv\fonts.conf).
+
+mpv v0.42.0-38-gbcde6b93c (built Nov 11 2026), with FFmpeg N-128766-gcd4e96eb3 and libplacebo v7.391.0.
+Copyright (C) 2000-2026 mpv/MPlayer/mplayer2 projects.
+
+mpv is free software, released under the GNU General Public License, version 2 or later (GPLv2+). This build
+includes FFmpeg and other libraries under the GPL / LGPL. You may redistribute and modify it under those terms.
+
+Full licence text:  https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+mpv source code:    https://github.com/mpv-player/mpv  (tag / commit bcde6b93c)
+FFmpeg source code: https://github.com/FFmpeg/FFmpeg   (commit cd4e96eb3)
+mpv licence notes:  https://github.com/mpv-player/mpv/blob/master/Copyright
+
+HyllFlix runs mpv as a separate program and talks to it over its JSON IPC pipe; HyllFlix itself is not part of mpv.

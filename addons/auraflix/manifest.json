@@ -1,0 +1,12 @@
+{
+    "id": "auraflix",
+    "name": "HyllFlix",
+    "description": "Your Jellyfin library, Netflix-style - plays every format in a native player",
+    "version": "0.1.0",
+    "entry_point": "index.html",
+    "icon": "icon.png",
+    "icon_png": "icon.png",
+    "xmb_pin": [
+        "Media"
+    ]
+}

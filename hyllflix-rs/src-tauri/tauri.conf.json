@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "HyllFlix",
+  "version": "0.1.0",
+  "identifier": "app.hyllflix.desktop",
+  "build": {
+    "frontendDist": "../../addons/auraflix"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "HyllFlix",
+    "shortDescription": "HyllFlix - a TV-style Jellyfin player for Windows",
+    "icon": ["icons/icon.ico"],
+    "resources": {
+      "../../auradeck_players/mpv/mpv.exe": "auradeck_players/mpv/mpv.exe",
+      "../../auradeck_players/mpv/d3dcompiler_43.dll": "auradeck_players/mpv/d3dcompiler_43.dll",
+      "../../auradeck_players/mpv/mpv/fonts.conf": "auradeck_players/mpv/mpv/fonts.conf",
+      "licenses/MPV-NOTICE.txt": "auradeck_players/mpv/MPV-NOTICE.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDNURBNEYwMUZBRDY5NjgKUldSb2FhMGY4S1JkM0F6ZllFWFJJcU1QSXlwTFNkYWZLUk9jeEh6MXl5VzVYejR6Ymtmd0JwTFIK",
+      "endpoints": ["https://github.com/LK-Kronic991/Hyllflix/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+# HyllFlix
+
+Your Jellyfin library, Netflix-style: a fullscreen Windows app for the TV, made for a controller, with every format
+playing in mpv.
+
+## Install
+
+Download `HyllFlix_<version>_x64-setup.exe` from [Releases](../../releases/latest) and run it. No admin rights are
+needed. HyllFlix keeps itself up to date: **Settings → Updates**.
+
+Your Jellyfin sign-in stays on your PC, in `%LOCALAPPDATA%\app.hyllflix.desktop`, with tokens sealed by Windows.
+
+## Controls
+
+Xbox, PlayStation and Nintendo controllers, keyboard, or mouse. F11 switches between fullscreen and a window.
+Voice search uses Windows' own speech recognizer.
+
+## Building it yourself
+
+You need [Rust](https://rustup.rs), Python 3 (for the page build) and `cargo install tauri-cli`.
+
+1. Put mpv in `auradeck_players\mpv\` (`mpv.exe`, `d3dcompiler_43.dll`, `fonts.conf`).
+2. `python dev/build_single.py` builds `addons/auraflix/index.html` from its sources.
+3. `cd hyllflix-rs/src-tauri` then `cargo run -- --windowed`.
+
+`dev/release.ps1` builds the signed installer and `latest.json` for the updater (it needs the update signing key,
+which is not in this repository). More detail: `hyllflix-rs/README.md` and `RUST_PORT_PLAN.md`.
+
+## Licences
+
+The installer includes [mpv](https://mpv.io) (GPLv2+, with FFmpeg); see
+`hyllflix-rs/src-tauri/licenses/MPV-NOTICE.txt` for where to get its source.

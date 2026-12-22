@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HyllFlix</title>
+    <link rel="stylesheet" href="css/auraflix.css">
+    <!-- Only exists inside Qt WebEngine; in a normal browser it fails harmlessly and the dev bridge is used. -->
+    <script src="qrc:///qtwebchannel/qwebchannel.js" onerror="window.__auraflixNoChannelJs = true"></script>
+    <script>
+        // Start-up guard (runs before everything else): B / Escape always leads back to the XMB, and a stalled
+        // start shows a message and reports the stage to AuraDeck's log instead of leaving a black screen.
+        (function () {
+            window.__auraflixStage = "html";
+            function back() {
+                var u = "auradeck://returnxmb";
+                if (window.__padCapture) window.__padUrl = u; else window.location.href = u;
+            }
+            document.addEventListener("keydown", function (e) {
+                if (window.__auraflixBooted) return;
+                if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); back(); }
+            }, true);
+            window.addEventListener("error", function (e) {
+                console.error("[HyllFlix] script error at stage " + window.__auraflixStage + ": " + e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")");
+            });
+            window.addEventListener("unhandledrejection", function (e) {
+                console.error("[HyllFlix] unhandled promise rejection at stage " + window.__auraflixStage + ": " + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
+            });
+            // ---- which scripts loaded, and are they all from this build?
+            var BUILD = "2026.11.19-2", SCRIPTS = ["glyphs", "jellyfin-api", "bridge", "osk", "ui", "spatial-nav", "details", "player", "search", "mylist", "profiles", "parental", "seasonal", "people", "collections", "films", "app"], loaded = {}, failed = [];
+            window.__afLoaded = function (name) { loaded[name] = true; };
+            window.__afFailed = function (name) {
+                failed.push(name);
+                console.error("[HyllFlix] could not load js/" + name + ".js - is it in the add-on's js folder? (" + location.href.replace(/index\.html.*$/, "js/") + ")");
+            };
+            window.addEventListener("load", function () {
+                var builds = (window.AuraFlix && window.AuraFlix.builds) || {};
+                var missing = SCRIPTS.filter(function (n) { return !loaded[n] && failed.indexOf(n) < 0; });
+                var stale = SCRIPTS.filter(function (n) { return loaded[n] && builds[n] !== BUILD; });
+                if (missing.length) console.error("[HyllFlix] scripts that never loaded: " + missing.join(", "));
+                if (stale.length) console.error("[HyllFlix] scripts from an OLDER HyllFlix build: " + stale.join(", ") +
+                    " (expected " + BUILD + ") - copy the whole addons/auraflix folder from the latest zip again");
+                if (!missing.length && !stale.length && !failed.length) console.log("[HyllFlix] all " + SCRIPTS.length + " scripts loaded, build " + BUILD + ", stage " + window.__auraflixStage);
+                console.log("[HyllFlix] engine: " + navigator.userAgent);
+            });
+            setTimeout(function () {
+                if (window.__auraflixBooted) return;
+                var ui = document.querySelector("#login:not([hidden]), #app:not([hidden])");
+                if (ui) {                                    // an older app.js got the UI up but never says so: show it
+                    console.error("[HyllFlix] the UI is up but app.js did not report start-up - older app.js?");
+                    document.getElementById("boot").hidden = true;
+                    return;
+                }
+                console.error("[HyllFlix] start-up stalled at stage: " + window.__auraflixStage +
+                    " | loaded: " + (Object.keys(loaded).join(",") || "none") + " | failed: " + (failed.join(",") || "none") +
+                    " | globals: " + Object.keys(window.AuraFlix || {}).join(","));
+                var n = document.getElementById("boot-stall");
+                if (n) n.hidden = false;
+            }, 8000);
+        })();
+    </script>
+</head>
+<body>
+    <!-- Cinematic curtain: solid black on the very first frame, fades away once AuraDeck's own fade has finished
+         (app.js liftCurtain), and fades back in when leaving AuraFlix. A CSS safety timer lifts it if no script runs. -->
+    <div class="af-curtain" id="af-curtain" aria-hidden="true"></div>
+    <!-- shown until the sign-in or home screen is ready -->
+    <div class="boot" id="boot">
+        <span class="wordmark">HYLL<span>FLIX</span></span>
+        <span class="spinner"></span>
+        <p class="boot-stall" id="boot-stall" hidden>HyllFlix is taking longer than usual to start.<br>Press <span class="glyph-inline" data-btn="back">B</span> to go back.</p>
+    </div>
+    <!-- ======================== Sign-in ======================== -->
+    <section class="login" id="login" hidden>
+        <div class="login-box">
+            <span class="wordmark">HYLL<span>FLIX</span></span>
+
+            <!-- step 1: server -->
+            <div data-step="server">
+                <h1>Connect to Jellyfin</h1>
+                <label class="field" data-nav-row="server" data-nav-col="0"><span>Server address</span>
+                    <input id="in-server" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8096">
+                </label>
+                <button class="btn btn-primary" id="btn-connect" data-nav-row="connect" data-nav-col="0" tabindex="-1">Connect</button>
+                <p class="login-error" id="err-server" role="alert"></p>
+                <p class="login-hint">Type the address shown in your Jellyfin dashboard, e.g. <b>192.168.1.20</b> or
+                    <b>https://jellyfin.example.com</b>. Port 8096 is added when you leave it out.</p>
+            </div>
+
+            <!-- step 2: credentials -->
+            <div data-step="user" hidden>
+                <h1>Sign in</h1>
+                <p class="step-note" id="server-label"></p>
+                <label class="field" data-nav-row="user" data-nav-col="0"><span>Username</span>
+                    <input id="in-user" type="text" autocomplete="username" spellcheck="false">
+                </label>
+                <label class="field" data-nav-row="pass" data-nav-col="0"><span>Password</span>
+                    <input id="in-pass" type="password" autocomplete="current-password">
+                </label>
+                <button class="btn btn-primary" id="btn-signin" data-nav-row="signin" data-nav-col="0" tabindex="-1">Sign In</button>
+                <button class="btn btn-ghost" id="btn-quick" data-nav-row="quick" data-nav-col="0" tabindex="-1" hidden>Use Quick Connect</button>
+                <button class="btn btn-link" id="btn-change-server" data-nav-row="change" data-nav-col="0" tabindex="-1">Change server</button>
+                <p class="login-error" id="err-user" role="alert"></p>
+            </div>
+
+            <!-- step 3: Quick Connect -->
+            <div data-step="quick" hidden>
+                <h1>Quick Connect</h1>
+                <p class="step-note">In the Jellyfin app on your phone or the web: <b>Profile &rarr; Quick Connect</b>, then enter</p>
+                <div class="qc-code" id="qc-code">------</div>
+                <p class="login-hint" style="text-align:center"><span class="spinner"></span>&nbsp; Waiting for approval&hellip;</p>
+                <button class="btn btn-link" id="btn-quick-cancel" data-nav-row="quick-cancel" data-nav-col="0" tabindex="-1">Use a password instead</button>
+                <p class="login-error" id="err-quick" role="alert"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ======================== Who's Watching? (profile switcher) ======================== -->
+    <section class="profiles" id="profiles" hidden>
+        <div class="pf-inner">
+            <span class="wordmark pf-mark">HYLL<span>FLIX</span></span>
+            <h1 class="pf-title" id="pf-title">Who's Watching?</h1>
+            <div id="pf-home">
+                <div class="pf-grid" id="pf-grid" data-nav-row="pf-grid"></div>
+                <div class="pf-opts" data-nav-row="pf-opts">
+                    <button class="pf-toggle" id="pf-auto" type="button" tabindex="-1" data-nav-col="0" aria-pressed="false">
+                        <span class="pf-switch"><i></i></span><span>Auto-Sign In</span><b id="pf-auto-state">Off</b>
+                    </button>
+                    <button class="btn btn-link" id="pf-server" type="button" tabindex="-1" data-nav-col="1">Change Server</button>
+                </div>
+            </div>
+            <div class="pf-add" id="pf-add" hidden>
+                <div class="pf-choices" data-nav-row="pf-choices">
+                    <button class="pf-choice" id="pf-add-existing" type="button" tabindex="-1" data-nav-col="0">
+                        <span class="pf-choice-ic"><svg viewBox="0 0 24 24"><path d="M7 14a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm5.65-4A6 6 0 1 0 12.65 14H17v3h3v-3h2v-4z"/></svg></span>
+                        <span class="pf-choice-t">Sign In to Existing Account</span>
+                        <span class="pf-choice-sub">Username and password on the on-screen keyboard. Hidden accounts work too.</span>
+                    </button>
+                    <button class="pf-choice" id="pf-add-quick" type="button" tabindex="-1" data-nav-col="1" hidden>
+                        <span class="pf-choice-ic"><svg viewBox="0 0 24 24"><path d="M16 1H8a3 3 0 0 0-3 3v16a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V4a3 3 0 0 0-3-3zm-4 21a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5-5H7V4h10v13z"/></svg></span>
+                        <span class="pf-choice-t">Use Quick Connect</span>
+                        <span class="pf-choice-sub">Approve a code from Jellyfin on your phone. No typing.</span>
+                    </button>
+                    <button class="pf-choice" id="pf-add-create" type="button" tabindex="-1" data-nav-col="2">
+                        <span class="pf-choice-ic"><svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg></span>
+                        <span class="pf-choice-t">Create New Jellyfin Profile</span>
+                        <span class="pf-choice-sub">Make a new account on this Jellyfin server</span>
+                    </button>
+                </div>
+                <div class="pf-opts" data-nav-row="pf-add-cancel">
+                    <button class="btn btn-ghost" id="pf-add-cancel" type="button" tabindex="-1" data-nav-col="0">Cancel</button>
+                </div>
+            </div>
+            <p class="pf-status" id="pf-status" role="alert"></p>
+        </div>
+        <footer class="pf-legend" aria-hidden="true">
+            <span><span class="kbtn" data-btn="confirm"></span>Select</span>
+            <span id="pf-legend-remove"><span class="kbtn" data-btn="options"></span>Sign Out / Remove</span>
+            <span><span class="kbtn" data-btn="back"></span><span id="pf-back-label">Exit</span></span>
+        </footer>
+    </section>
+
+    <!-- ======================== Browse ======================== -->
+    <div class="app" id="app" hidden>
+        <header class="topbar" id="topbar" data-nav-row="topbar">
+            <span class="wordmark">HYLL<span>FLIX</span></span>
+            <nav class="topnav">
+                <button class="topnav-btn" id="btn-search" type="button" tabindex="-1" data-nav-col="0">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <span>Search</span>
+                </button>
+                <button class="topnav-btn" id="btn-films" type="button" tabindex="-1" data-nav-col="1">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3v2h-2V3H8v2H6V3H4v18h2v-2h2v2h8v-2h2v2h2V3h-2zM8 17H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6V7h2v2zm10 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
+                    <span>Films</span>
+                </button>
+                <button class="topnav-btn" id="btn-shows" type="button" tabindex="-1" data-nav-col="2">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18v11zM9 10v7l6-3.5z"/></svg>
+                    <span>TV Shows</span>
+                </button>
+                <button class="topnav-btn" id="btn-collections" type="button" tabindex="-1" data-nav-col="3">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V5H5v-.5A1.5 1.5 0 0 1 6.5 3zM4.5 6.5h15A1.5 1.5 0 0 1 21 8v.5H3V8a1.5 1.5 0 0 1 1.5-1.5zM3.5 10h17A1.5 1.5 0 0 1 22 11.5v8A1.5 1.5 0 0 1 20.5 21h-17A1.5 1.5 0 0 1 2 19.5v-8A1.5 1.5 0 0 1 3.5 10zm6 2.6v5.8l5-2.9z"/></svg>
+                    <span>Collections</span>
+                </button>
+                <button class="topnav-btn" id="btn-settings" type="button" tabindex="-1" data-nav-col="4">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+                    <span>Settings</span>
+                </button>
+            </nav>
+            <div class="who">
+                <button class="profile" id="btn-profile" type="button" tabindex="-1" data-nav-col="5" title="Switch profile">
+                    <span class="profile-name" id="who-name"></span><span class="avatar" id="who-avatar"></span>
+                    <span class="profile-hint">Switch Profile</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="hero loading" id="hero" data-nav-row="hero">
+            <div class="hero-backdrop" id="hero-backdrop"></div>
+            <div class="hero-content" id="hero-content">
+                <div class="line skeleton" style="width: 22vw; height: 3.6vw;"></div>
+                <div class="line skeleton" style="width: 15vw;"></div>
+                <div class="line skeleton" style="width: 34vw;"></div>
+                <div class="line skeleton" style="width: 30vw;"></div>
+            </div>
+        </section>
+
+        <main class="rails" id="rails"></main>
+    </div>
+
+    <!-- ======================== Search (its own navigation layer; PS5 keyboard for typing) ======================== -->
+    <section class="search" id="search" hidden>
+        <div class="search-head">
+            <div class="search-bar" data-nav-row="s-bar">
+                <div class="search-field" id="search-field" role="button" tabindex="-1" data-nav-col="0">
+                    <svg class="search-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                    <input id="search-input" type="text" placeholder="Search movies &amp; shows" autocomplete="off" spellcheck="false" tabindex="-1">
+                    <span class="search-hint"><span class="kbtn" data-btn="confirm"></span>Type<span class="hint-sep">&middot;</span><span class="kbtn" data-btn="square"></span>Speak</span>
+                </div>
+                <button class="search-mic" id="search-mic" type="button" tabindex="-1" data-nav-col="1" aria-label="Voice search" title="Voice search">
+                    <span class="mic-ring" aria-hidden="true"></span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5.5a3.5 3.5 0 0 0-7 0V11a3.5 3.5 0 0 0 3.5 3.5zm6.3-3.6a.9.9 0 0 0-1.8 0 4.5 4.5 0 0 1-9 0 .9.9 0 0 0-1.8 0 6.3 6.3 0 0 0 5.4 6.2V20H8.6a.9.9 0 0 0 0 1.8h6.8a.9.9 0 0 0 0-1.8h-2.5v-2.9a6.3 6.3 0 0 0 5.4-6.2z"/></svg>
+                    <span class="mic-badge kbtn" data-btn="square"></span>
+                </button>
+                <button class="btn btn-ghost search-clear" id="search-clear" type="button" tabindex="-1" data-nav-col="2">Clear</button>
+            </div>
+            <!-- Voice Search: shown while the microphone listens; the transcript streams into the box above -->
+            <div class="voice-panel" id="voice-panel" hidden aria-live="polite">
+                <div class="vp-orb" aria-hidden="true"><span class="vp-wave"></span><span class="vp-wave"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5.5a3.5 3.5 0 0 0-7 0V11a3.5 3.5 0 0 0 3.5 3.5zm6.3-3.6a.9.9 0 0 0-1.8 0 4.5 4.5 0 0 1-9 0 .9.9 0 0 0-1.8 0 6.3 6.3 0 0 0 5.4 6.2V20H8.6a.9.9 0 0 0 0 1.8h6.8a.9.9 0 0 0 0-1.8h-2.5v-2.9a6.3 6.3 0 0 0 5.4-6.2z"/></svg></div>
+                <div class="vp-text">
+                    <b class="vp-title" id="vp-title">Listening&hellip;</b>
+                    <span class="vp-transcript" id="vp-transcript">Say a movie or show</span>
+                </div>
+                <div class="vp-hint"><span><span class="kbtn" data-btn="square"></span>Done</span><span><span class="kbtn" data-btn="back"></span>Cancel</span></div>
+            </div>
+            <!-- Voice Search: shown when what was heard was matched to a library title -->
+            <p class="voice-heard" id="voice-heard" hidden aria-live="polite"></p>
+            <p class="search-status" id="search-status"></p>
+        </div>
+        <div class="search-results" id="search-results"></div>
+    </section>
+
+    <!-- ======================== Collections tab + Franchise Hub (collections.js; each its own navigation layer) ======================== -->
+    <section class="films" id="films" hidden></section>
+    <section class="films" id="shows" hidden></section>
+    <section class="collections" id="collections" hidden></section>
+    <section class="hub" id="hub" hidden></section>
+
+    <!-- ======================== Details (its own navigation layer) ======================== -->
+    <section class="details" id="details" hidden></section>
+
+    <!-- ======================== AuraFlix settings (per profile) ======================== -->
+    <section class="settings" id="settings" hidden>
+        <div class="st-card" role="dialog" aria-label="Settings">
+            <span class="st-kicker">HyllFlix</span>
+            <h2 class="st-title">Settings</h2>
+            <p class="st-sub" id="st-sub"></p>
+            <button class="st-row" id="st-still" type="button" tabindex="-1" data-nav-row="st-still" data-nav-col="0" aria-pressed="true">
+                <span class="st-text"><b>Are You Still Watching? Check</b>
+                    <small>Pause and ask after 3 episodes play in a row on their own, or after 2 hours without pressing anything</small></span>
+                <span class="pf-switch"><i></i></span><b class="st-state" id="st-still-state">On</b>
+            </button>
+            <p class="st-note" id="st-still-note" hidden>Turned off for the rest of this session (Don't Ask Again). Your saved setting is still On.</p>
+            <button class="st-row" id="st-saver" type="button" tabindex="-1" data-nav-row="st-saver" data-nav-col="0">
+                <span class="st-text"><b>Screensaver</b><small id="st-saver-desc"></small></span>
+                <span class="st-picker"><i class="st-arrow">&lsaquo;</i><b class="st-value" id="st-saver-state">5 min</b><i class="st-arrow">&rsaquo;</i></span>
+            </button>
+
+            <h3 class="st-section">Parental Controls <small>every profile on this PC</small></h3>
+            <button class="st-row" id="st-pc-level" type="button" tabindex="-1" data-nav-row="st-pc-level" data-nav-col="0">
+                <span class="st-text"><b>Require PIN For</b><small id="st-pc-level-desc"></small></span>
+                <span class="st-picker"><i class="st-arrow">&lsaquo;</i><b class="st-value" id="st-pc-level-state">Off</b><i class="st-arrow">&rsaquo;</i></span>
+            </button>
+            <button class="st-row" id="st-pc-unrated" type="button" tabindex="-1" data-nav-row="st-pc-unrated" data-nav-col="0" aria-pressed="false" hidden>
+                <span class="st-text"><b>Include Unrated Titles</b><small>Also ask for the PIN when a title has no age rating</small></span>
+                <span class="pf-switch"><i></i></span><b class="st-state" id="st-pc-unrated-state">Off</b>
+            </button>
+            <button class="st-row" id="st-pc-pin" type="button" tabindex="-1" data-nav-row="st-pc-pin" data-nav-col="0" hidden>
+                <span class="st-text"><b>Change PIN</b><small>Enter the current PIN, then choose a new one</small></span>
+            </button>
+
+            <h3 class="st-section" id="st-upd-head" hidden>Updates</h3>
+            <button class="st-row" id="st-update" type="button" tabindex="-1" data-nav-row="st-update" data-nav-col="0" hidden>
+                <span class="st-text"><b id="st-update-title">Check For Updates</b><small id="st-update-desc"></small></span>
+                <b class="st-state" id="st-update-state"></b>
+            </button>
+            <div class="st-progress" id="st-update-bar" hidden><i></i></div>
+
+            <h3 class="st-section">Personal Data</h3>
+            <button class="st-row st-danger" id="st-reset" type="button" tabindex="-1" data-nav-row="st-reset" data-nav-col="0">
+                <span class="st-text"><b>Clear Personal Data</b><small>Sign out every profile, forget the server, and reset HyllFlix settings and Parental Controls on this PC</small></span>
+            </button>
+        </div>
+        <footer class="pf-legend" aria-hidden="true">
+            <span><span class="kbtn" data-btn="confirm"></span>Select</span>
+            <span><b class="kglyph">&larr; &rarr;</b>Change</span>
+            <span><span class="kbtn" data-btn="back"></span>Back</span>
+        </footer>
+    </section>
+
+    <!-- ======================== Confirm dialog (Exit HyllFlix? / Clear Personal Data?) - Cancel focused ======================== -->
+    <section class="exitc" id="confirm-modal" hidden>
+        <div class="st-card exitc-card" role="alertdialog" aria-modal="true" aria-labelledby="cm-title" aria-describedby="cm-sub">
+            <span class="st-kicker" id="cm-kicker">HyllFlix</span>
+            <h2 class="st-title" id="cm-title">Exit HyllFlix?</h2>
+            <p class="exitc-sub" id="cm-sub">Are you sure you want to quit HyllFlix?</p>
+            <div class="exitc-actions" data-nav-row="cm">
+                <button class="btn btn-ghost" id="btn-cm-cancel" type="button" tabindex="-1" data-nav-col="0">Cancel</button>
+                <button class="btn btn-ghost exitc-exit" id="btn-cm-ok" type="button" tabindex="-1" data-nav-col="1">Exit</button>
+            </div>
+        </div>
+        <footer class="pf-legend" aria-hidden="true">
+            <span><span class="kbtn" data-btn="confirm"></span>Select</span>
+            <span><span class="kbtn" data-btn="back"></span>Cancel</span>
+        </footer>
+    </section>
+
+    <!-- ======================== Parental Controls PIN pad (Up / Down digit, Left / Right slot, Cross submit, Circle cancel) ======================== -->
+    <section class="pinm" id="pin-modal" hidden>
+        <div class="st-card pinm-card" role="dialog" aria-modal="true" aria-labelledby="pinm-title" aria-describedby="pinm-sub">
+            <span class="st-kicker">Parental Controls</span>
+            <h2 class="st-title" id="pinm-title">Enter PIN</h2>
+            <p class="pinm-sub" id="pinm-sub"></p>
+            <div class="pinm-digits" data-nav-row="pinm">
+                <button class="pinm-digit" type="button" tabindex="-1" data-nav-col="0" aria-label="Digit 1"><i class="pinm-up"></i><b>0</b><i class="pinm-down"></i></button>
+                <button class="pinm-digit" type="button" tabindex="-1" data-nav-col="1" aria-label="Digit 2"><i class="pinm-up"></i><b>0</b><i class="pinm-down"></i></button>
+                <button class="pinm-digit" type="button" tabindex="-1" data-nav-col="2" aria-label="Digit 3"><i class="pinm-up"></i><b>0</b><i class="pinm-down"></i></button>
+                <button class="pinm-digit" type="button" tabindex="-1" data-nav-col="3" aria-label="Digit 4"><i class="pinm-up"></i><b>0</b><i class="pinm-down"></i></button>
+            </div>
+            <p class="pinm-err" id="pinm-err" hidden></p>
+        </div>
+        <footer class="pf-legend" aria-hidden="true">
+            <span><b class="kglyph">&uarr; &darr;</b>Digit</span>
+            <span><b class="kglyph">&larr; &rarr;</b>Move</span>
+            <span><span class="kbtn" data-btn="confirm"></span>OK</span>
+            <span><span class="kbtn" data-btn="back"></span>Cancel</span>
+        </footer>
+    </section>
+
+    <!-- ======================== Are you still watching? (in-page: VLC / when the player could not chain) ======================== -->
+    <section class="stillw" id="stillwatching" hidden>
+        <div class="sw-art" id="sw-art"></div>
+        <div class="sw-card" role="dialog" aria-label="Are you still watching?">
+            <div class="sw-kicker">Still there?</div>
+            <h2 class="sw-title" id="sw-title">Are you still watching?</h2>
+            <p class="sw-why" id="sw-why"></p>
+            <div class="sw-actions" data-nav-row="sw-actions">
+                <button class="pill pill-ghost" id="sw-continue" type="button" tabindex="-1" data-nav-col="0">Continue Watching</button>
+                <button class="pill pill-ghost" id="sw-later" type="button" tabindex="-1" data-nav-col="1">Ask Me Later</button>
+                <button class="pill pill-ghost" id="sw-never" type="button" tabindex="-1" data-nav-col="2">Don't Ask Again</button>
+            </div>
+            <p class="sw-stop" id="sw-stop"></p>
+        </div>
+    </section>
+
+    <!-- ======================== Appears In (Cast & Crew -> everything with that person on this server) ======================== -->
+    <section class="person" id="person" hidden></section>
+
+    <!-- ======================== Now playing (covers AuraFlix while MPV / VLC runs) ======================== -->
+    <section class="player-overlay" id="player-overlay" hidden>
+        <div class="np-art" id="np-art"></div>
+        <div class="np-box">
+            <span class="wordmark np-mark">HYLL<span>FLIX</span></span>
+            <div class="np-status"><span class="spinner"></span><span id="np-status"></span></div>
+            <h1 class="np-title" id="np-title"></h1>
+            <p class="np-sub" id="np-sub"></p>
+            <ol class="np-steps" id="np-steps" hidden></ol>
+            <div class="progress np-progress"><i id="np-progress"></i></div>
+            <div class="np-actions" data-nav-row="np-actions">
+                <button class="btn btn-ghost" id="btn-stop-playback" type="button" tabindex="-1" data-nav-col="0">Stop Playback</button>
+            </div>
+            <p class="np-hint">In the player: any button shows the controls &middot; <span class="glyph-inline" data-btn="confirm"></span> select &middot; <b>&larr; &rarr;</b> scrub &middot;
+                <span class="glyph-inline" data-btn="lb"></span><span class="glyph-inline" data-btn="rb"></span> skip 10s &middot; <span class="glyph-inline" data-btn="options"></span> audio &amp; subtitles &middot; <span class="glyph-inline" data-btn="square"></span> skip intro &middot; <span class="glyph-inline" data-btn="back"></span> back</p>
+        </div>
+    </section>
+
+    <!-- ======================== Up Next (in-page countdown: VLC, or when the player could not chain) ======================== -->
+    <section class="upnext" id="upnext" hidden>
+        <div class="un-art" id="un-art"></div>
+        <div class="un-card" role="dialog" aria-label="Up next">
+            <div class="un-thumb"><img id="un-thumb" alt=""><span class="un-thumb-fallback"></span></div>
+            <div class="un-body">
+                <div class="un-kicker">Up Next <span class="un-in">&middot; in <b id="un-count">10</b>s</span></div>
+                <div class="un-series" id="un-series"></div>
+                <div class="un-title" id="un-title"></div>
+                <div class="un-actions" data-nav-row="un-actions">
+                    <button class="pill pill-primary" id="btn-upnext-play" type="button" tabindex="-1" data-nav-col="0">
+                        <span class="pill-badge" data-btn="confirm"></span><span>Play Now</span></button>
+                    <button class="pill pill-ghost" id="btn-upnext-back" type="button" tabindex="-1" data-nav-col="1">
+                        <span class="pill-badge" data-btn="back"></span><span>Back to Details</span></button>
+                </div>
+            </div>
+            <div class="un-bar"><i id="un-bar"></i></div>
+        </div>
+    </section>
+
+    <!-- AuraDeck's idle screensaver, when it fires while AuraFlix is open -->
+    <div class="flix-saver no-art" id="flix-saver" hidden aria-hidden="true">
+        <div class="fs-slide" id="fs-a"></div><div class="fs-slide" id="fs-b"></div>
+        <div class="fs-shade"></div>
+        <div class="fs-info" id="fs-info"><img class="fs-logo" id="fs-logo" alt="" hidden><h2 class="fs-title" id="fs-title" hidden></h2><p class="fs-meta" id="fs-meta"></p></div>
+        <div class="fs-corner"><span class="wordmark fs-brand">HYLL<span>FLIX</span></span><div class="fs-clock" id="fs-clock"></div></div>
+        <div class="fs-hint" id="fs-hint"><span class="kbtn" data-btn="confirm"></span>View details</div>
+    </div>
+
+    <!-- controller legend, shown while a pad is in use -->
+    <footer class="pad-legend" id="pad-legend" aria-hidden="true">
+        <span><span class="kbtn" data-btn="confirm"></span>Select</span>
+        <span><span class="kbtn" data-btn="options"></span>My List</span>
+        <span class="lg-voice"><span class="kbtn" data-btn="square"></span>Voice Search</span>
+        <span><span class="kbtn" data-btn="back"></span>Back</span>
+    </footer>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script src="js/glyphs.js" onload="__afLoaded('glyphs')" onerror="__afFailed('glyphs')"></script>
+    <script src="js/jellyfin-api.js" onload="__afLoaded('jellyfin-api')" onerror="__afFailed('jellyfin-api')"></script>
+    <script src="js/bridge.js" onload="__afLoaded('bridge')" onerror="__afFailed('bridge')"></script>
+    <script src="js/osk.js" onload="__afLoaded('osk')" onerror="__afFailed('osk')"></script>
+    <script src="js/ui.js" onload="__afLoaded('ui')" onerror="__afFailed('ui')"></script>
+    <script src="js/spatial-nav.js" onload="__afLoaded('spatial-nav')" onerror="__afFailed('spatial-nav')"></script>
+    <script src="js/details.js" onload="__afLoaded('details')" onerror="__afFailed('details')"></script>
+    <script src="js/player.js" onload="__afLoaded('player')" onerror="__afFailed('player')"></script>
+    <script src="js/search.js" onload="__afLoaded('search')" onerror="__afFailed('search')"></script>
+    <script src="js/mylist.js" onload="__afLoaded('mylist')" onerror="__afFailed('mylist')"></script>
+    <script src="js/profiles.js" onload="__afLoaded('profiles')" onerror="__afFailed('profiles')"></script>
+    <script src="js/parental.js" onload="__afLoaded('parental')" onerror="__afFailed('parental')"></script>
+    <script src="js/seasonal.js" onload="__afLoaded('seasonal')" onerror="__afFailed('seasonal')"></script>
+    <script src="js/people.js" onload="__afLoaded('people')" onerror="__afFailed('people')"></script>
+    <script src="js/collections.js" onload="__afLoaded('collections')" onerror="__afFailed('collections')"></script>
+    <script src="js/films.js" onload="__afLoaded('films')" onerror="__afFailed('films')"></script>
+    <script src="js/app.js" onload="__afLoaded('app')" onerror="__afFailed('app')"></script>
+</body>
+</html>

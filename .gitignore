@@ -1,0 +1,22 @@
+# Only the paths unlocked below are published. Everything else in this folder (the old Python version,
+# its sign-in file and logs, the mpv binaries, build output) stays on this PC.
+/*
+!/.gitignore
+!/README.md
+!/RUST_PORT_PLAN.md
+!/addons/
+!/dev/
+!/hyllflix-rs/
+
+/dev/*
+!/dev/build_single.py
+!/dev/release.ps1
+
+/hyllflix-rs/src-tauri/target/
+/hyllflix-rs/src-tauri/gen/
+dist/
+__pycache__/
+*.log
+*.key
+auraflix_session.json
+auraflix_player.json

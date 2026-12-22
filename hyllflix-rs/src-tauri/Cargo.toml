@@ -1,0 +1,34 @@
+[package]
+name = "hyllflix"
+version = "0.1.0"
+description = "HyllFlix - a console-style Jellyfin client"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# custom-protocol: always serve the page from inside the exe (no dev server), so plain `cargo run` works
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde_json = "1"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }
+gilrs = "0.11"
+# Jellyfin playback reports (Windows' own TLS for https servers)
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+# frosted Up Next / Still Watching cards: shapes, text (Windows' Segoe UI), the episode still (JPEG / PNG)
+tiny-skia = "0.11"
+fontdue = "0.9"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Input_XboxController", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"   # a bug in the player thread ends that thread, not HyllFlix
+strip = true
