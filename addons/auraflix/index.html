@@ -234,6 +234,15 @@ html.using-pad, html.using-pad * { cursor: none !important; }
 .login .btn { width: 100%; justify-content: center; margin-top: 0.6vw; }
 .login .btn-primary { background: var(--accent); color: #fff; }
 .login .btn-link { background: transparent; color: var(--text-dim); font-weight: 600; font-size: 0.95vw; }
+.disc { margin: 0 0 1.2vw; }
+.disc-head { margin: 0 0 0.6vw; font-size: 0.92vw; color: var(--text-dim); }
+.disc-list { display: flex; flex-direction: column; gap: 0.5vw; }
+.login .btn.disc-item { flex-direction: column; align-items: flex-start; justify-content: center; margin-top: 0; text-align: left;
+    background: rgba(255, 255, 255, 0.07); color: #fff; padding: 0.7vw 1vw; gap: 0.15vw; }
+.disc-item b { font-size: 1.05vw; font-weight: 700; }
+.disc-item span { font-size: 0.82vw; color: var(--text-dim); font-weight: 500; }
+.login .btn.disc-item.is-focused { background: rgba(255, 255, 255, 0.92); color: #0b0b0f; }
+.disc-item.is-focused span { color: #3a3a40; }
 .login-error { min-height: 1.4vw; margin: 0.4vw 0 0; font-size: 0.92vw; color: #ffb4a6; }
 .login-hint { margin-top: 1.2vw; font-size: 0.82vw; color: var(--text-faint); line-height: 1.5; }
 .login-hint b { color: var(--text-dim); }
@@ -1082,12 +1091,17 @@ html.af-collections .pad-legend .lg-voice { display: none; }
             <!-- step 1: server -->
             <div data-step="server">
                 <h1>Connect to Jellyfin</h1>
+                <div class="disc" id="disc" hidden>
+                    <p class="disc-head" id="disc-status" role="status">Looking for servers on your network…</p>
+                    <div class="disc-list" id="disc-list"></div>
+                </div>
                 <label class="field" data-nav-row="server" data-nav-col="0"><span>Server address</span>
                     <input id="in-server" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8096">
                 </label>
                 <button class="btn btn-primary" id="btn-connect" data-nav-row="connect" data-nav-col="0" tabindex="-1">Connect</button>
+                <button class="btn btn-link" id="btn-rescan" data-nav-row="rescan" data-nav-col="0" tabindex="-1" hidden>Search again</button>
                 <p class="login-error" id="err-server" role="alert"></p>
-                <p class="login-hint">Type the address shown in your Jellyfin dashboard, e.g. <b>192.168.1.20</b> or
+                <p class="login-hint">Not listed? Type the address shown in your Jellyfin dashboard, e.g. <b>192.168.1.20</b> or
                     <b>https://jellyfin.example.com</b>. Port 8096 is added when you leave it out.</p>
             </div>
 
@@ -2877,6 +2891,8 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         };
         // Updates from GitHub (update.rs): check, then download + install (HyllFlix closes; the installer reopens it)
         T.checkUpdate = function () { return this._invoke("update_check"); };
+        /** Jellyfin servers on the home network: [{name, address, id}] (empty when none answer or on failure). */
+        T.discoverServers = function () { return this._invoke("discover_servers").catch(function () { return []; }); };
         T.installUpdate = function (onEvent) {
             global.__hyllUpdate = function (ev) { try { onEvent(ev || {}); } catch (e) { console.error("[HyllFlix] update: " + e); } };
             return this._invoke("update_install");
@@ -7985,6 +8001,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         doc.querySelectorAll("#login [data-step]").forEach(function (s) { s.hidden = s.dataset.step !== step; });
         ["server", "user", "quick"].forEach(function (s) { setError(s, ""); });
         if (step === "server" && !$("in-server").value && state.client && state.client.serverUrl) $("in-server").value = state.client.serverUrl;
+        if (step === "server") discoverServers();
         if (step === "user") {
             $("server-label").textContent = (state.client.serverName || "Jellyfin") + " · " + state.client.serverUrl;
             $("in-pass").value = "";
@@ -8035,6 +8052,45 @@ html.af-collections .pad-legend .lg-voice { display: none; }
             button.disabled = false;
             if (button.dataset.label) button.textContent = button.dataset.label;
         }
+    }
+
+    /** "Servers on your network" above the address box: the native side asks the home network (Jellyfin's discovery),
+     *  each answer becomes a row; picking one fills the address in and connects. Typing an address still works. */
+    var discGen = 0;
+    function discoverServers() {
+        if (!state.bridge.discoverServers) { $("disc").hidden = true; $("btn-rescan").hidden = true; return; }
+        var gen = ++discGen, list = $("disc-list"), status = $("disc-status"), rescan = $("btn-rescan");
+        $("disc").hidden = false;
+        rescan.hidden = false;
+        rescan.disabled = true;
+        status.textContent = "Looking for servers on your network…";
+        list.textContent = "";
+        var show = function (found) {
+            if (gen !== discGen || state.loginStep !== "server") return;
+            found = Array.isArray(found) ? found : [];
+            rescan.disabled = false;
+            status.textContent = found.length ? "Servers on your network"
+                                              : "No servers found on your network. Type the address below.";
+            found.forEach(function (f, i) {
+                if (!f || typeof f.address !== "string") return;
+                var b = doc.createElement("button"), name = doc.createElement("b"), addr = doc.createElement("span");
+                b.className = "btn disc-item";
+                b.type = "button";
+                b.tabIndex = -1;
+                b.dataset.navRow = "disc-" + i;
+                b.dataset.navCol = "0";
+                name.textContent = f.name || "Jellyfin";                   // text only: answers come from the network
+                addr.textContent = f.address.replace(/^https?:\/\//i, "");
+                b.appendChild(name);
+                b.appendChild(addr);
+                b.addEventListener("click", function () { $("in-server").value = f.address; connect(); });
+                list.appendChild(b);
+            });
+            var top = state.nav.top();
+            if (found.length && top && top.id === "login" && !top.touched) top.homeRow = "disc-0";   // first server selected
+            state.nav.refresh();
+        };
+        state.bridge.discoverServers().then(show, function () { show([]); });
     }
 
     function connect() {
@@ -8117,6 +8173,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
     function wireLogin() {
         $("btn-connect").addEventListener("click", connect);
+        $("btn-rescan").addEventListener("click", discoverServers);
         $("btn-signin").addEventListener("click", signIn);
         $("btn-quick").addEventListener("click", startQuickConnect);
         $("btn-quick-cancel").addEventListener("click", cancelQuickConnect);

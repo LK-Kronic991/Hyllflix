@@ -354,6 +354,8 @@
         };
         // Updates from GitHub (update.rs): check, then download + install (HyllFlix closes; the installer reopens it)
         T.checkUpdate = function () { return this._invoke("update_check"); };
+        /** Jellyfin servers on the home network: [{name, address, id}] (empty when none answer or on failure). */
+        T.discoverServers = function () { return this._invoke("discover_servers").catch(function () { return []; }); };
         T.installUpdate = function (onEvent) {
             global.__hyllUpdate = function (ev) { try { onEvent(ev || {}); } catch (e) { console.error("[HyllFlix] update: " + e); } };
             return this._invoke("update_install");

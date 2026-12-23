@@ -279,6 +279,7 @@
         doc.querySelectorAll("#login [data-step]").forEach(function (s) { s.hidden = s.dataset.step !== step; });
         ["server", "user", "quick"].forEach(function (s) { setError(s, ""); });
         if (step === "server" && !$("in-server").value && state.client && state.client.serverUrl) $("in-server").value = state.client.serverUrl;
+        if (step === "server") discoverServers();
         if (step === "user") {
             $("server-label").textContent = (state.client.serverName || "Jellyfin") + " · " + state.client.serverUrl;
             $("in-pass").value = "";
@@ -329,6 +330,45 @@
             button.disabled = false;
             if (button.dataset.label) button.textContent = button.dataset.label;
         }
+    }
+
+    /** "Servers on your network" above the address box: the native side asks the home network (Jellyfin's discovery),
+     *  each answer becomes a row; picking one fills the address in and connects. Typing an address still works. */
+    var discGen = 0;
+    function discoverServers() {
+        if (!state.bridge.discoverServers) { $("disc").hidden = true; $("btn-rescan").hidden = true; return; }
+        var gen = ++discGen, list = $("disc-list"), status = $("disc-status"), rescan = $("btn-rescan");
+        $("disc").hidden = false;
+        rescan.hidden = false;
+        rescan.disabled = true;
+        status.textContent = "Looking for servers on your network…";
+        list.textContent = "";
+        var show = function (found) {
+            if (gen !== discGen || state.loginStep !== "server") return;
+            found = Array.isArray(found) ? found : [];
+            rescan.disabled = false;
+            status.textContent = found.length ? "Servers on your network"
+                                              : "No servers found on your network. Type the address below.";
+            found.forEach(function (f, i) {
+                if (!f || typeof f.address !== "string") return;
+                var b = doc.createElement("button"), name = doc.createElement("b"), addr = doc.createElement("span");
+                b.className = "btn disc-item";
+                b.type = "button";
+                b.tabIndex = -1;
+                b.dataset.navRow = "disc-" + i;
+                b.dataset.navCol = "0";
+                name.textContent = f.name || "Jellyfin";                   // text only: answers come from the network
+                addr.textContent = f.address.replace(/^https?:\/\//i, "");
+                b.appendChild(name);
+                b.appendChild(addr);
+                b.addEventListener("click", function () { $("in-server").value = f.address; connect(); });
+                list.appendChild(b);
+            });
+            var top = state.nav.top();
+            if (found.length && top && top.id === "login" && !top.touched) top.homeRow = "disc-0";   // first server selected
+            state.nav.refresh();
+        };
+        state.bridge.discoverServers().then(show, function () { show([]); });
     }
 
     function connect() {
@@ -411,6 +451,7 @@
 
     function wireLogin() {
         $("btn-connect").addEventListener("click", connect);
+        $("btn-rescan").addEventListener("click", discoverServers);
         $("btn-signin").addEventListener("click", signIn);
         $("btn-quick").addEventListener("click", startQuickConnect);
         $("btn-quick-cancel").addEventListener("click", cancelQuickConnect);

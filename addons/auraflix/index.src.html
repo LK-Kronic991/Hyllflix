@@ -78,12 +78,17 @@
             <!-- step 1: server -->
             <div data-step="server">
                 <h1>Connect to Jellyfin</h1>
+                <div class="disc" id="disc" hidden>
+                    <p class="disc-head" id="disc-status" role="status">Looking for servers on your network…</p>
+                    <div class="disc-list" id="disc-list"></div>
+                </div>
                 <label class="field" data-nav-row="server" data-nav-col="0"><span>Server address</span>
                     <input id="in-server" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20:8096">
                 </label>
                 <button class="btn btn-primary" id="btn-connect" data-nav-row="connect" data-nav-col="0" tabindex="-1">Connect</button>
+                <button class="btn btn-link" id="btn-rescan" data-nav-row="rescan" data-nav-col="0" tabindex="-1" hidden>Search again</button>
                 <p class="login-error" id="err-server" role="alert"></p>
-                <p class="login-hint">Type the address shown in your Jellyfin dashboard, e.g. <b>192.168.1.20</b> or
+                <p class="login-hint">Not listed? Type the address shown in your Jellyfin dashboard, e.g. <b>192.168.1.20</b> or
                     <b>https://jellyfin.example.com</b>. Port 8096 is added when you leave it out.</p>
             </div>
 

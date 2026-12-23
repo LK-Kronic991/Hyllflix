@@ -17,6 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cursor;
+mod discover;
 mod log;
 mod pad;
 mod perf;
@@ -297,7 +298,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             device_info, load_session, save_session, clear_session, load_profiles, save_profiles, log_line, booted,
             exit_app, play, stop_playback, set_up_next, player_info, voice_info, prepare_voice, set_voice_hints,
-            start_voice, stop_voice, toggle_fullscreen, update::update_check, update::update_install
+            start_voice, stop_voice, toggle_fullscreen, update::update_check, update::update_install,
+            discover::discover_servers
         ])
         .setup(move |app| {
             // HYLLFLIX_DATA_DIR: another data folder (tests; same variable as the Python version)

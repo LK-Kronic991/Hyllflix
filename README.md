@@ -8,6 +8,10 @@ playing in mpv.
 Download `HyllFlix_<version>_x64-setup.exe` from [Releases](../../releases/latest) and run it. No admin rights are
 needed. HyllFlix keeps itself up to date: **Settings → Updates**.
 
+The sign-in screen lists the Jellyfin servers on your home network: pick yours with the controller. Not listed?
+Type its address instead. Servers in **Docker** only answer this search when UDP port 7359 is published
+(`-p 7359:7359/udp`, or `- "7359:7359/udp"` under `ports:` in docker-compose).
+
 Your Jellyfin sign-in stays on your PC, in `%LOCALAPPDATA%\app.hyllflix.desktop`, with tokens sealed by Windows.
 
 ## Controls

@@ -226,6 +226,15 @@ html.using-pad, html.using-pad * { cursor: none !important; }
 .login .btn { width: 100%; justify-content: center; margin-top: 0.6vw; }
 .login .btn-primary { background: var(--accent); color: #fff; }
 .login .btn-link { background: transparent; color: var(--text-dim); font-weight: 600; font-size: 0.95vw; }
+.disc { margin: 0 0 1.2vw; }
+.disc-head { margin: 0 0 0.6vw; font-size: 0.92vw; color: var(--text-dim); }
+.disc-list { display: flex; flex-direction: column; gap: 0.5vw; }
+.login .btn.disc-item { flex-direction: column; align-items: flex-start; justify-content: center; margin-top: 0; text-align: left;
+    background: rgba(255, 255, 255, 0.07); color: #fff; padding: 0.7vw 1vw; gap: 0.15vw; }
+.disc-item b { font-size: 1.05vw; font-weight: 700; }
+.disc-item span { font-size: 0.82vw; color: var(--text-dim); font-weight: 500; }
+.login .btn.disc-item.is-focused { background: rgba(255, 255, 255, 0.92); color: #0b0b0f; }
+.disc-item.is-focused span { color: #3a3a40; }
 .login-error { min-height: 1.4vw; margin: 0.4vw 0 0; font-size: 0.92vw; color: #ffb4a6; }
 .login-hint { margin-top: 1.2vw; font-size: 0.82vw; color: var(--text-faint); line-height: 1.5; }
 .login-hint b { color: var(--text-dim); }
