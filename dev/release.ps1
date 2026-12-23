@@ -7,7 +7,7 @@ HyllFlix release: builds the page and the signed installer, writes latest.json f
 
 Before a new release: raise "version" in hyllflix-rs\src-tauri\tauri.conf.json (installed copies only update to a
 HIGHER version). Needs the signing key at %USERPROFILE%\.tauri\hyllflix-updater.key (keep a backup: without it no
-installed HyllFlix can ever be updated again), Rust, the Tauri CLI (cargo install tauri-cli) and, for -Publish, gh.
+installed HyllFlix can ever be updated again), Rust, the Tauri CLI (cargo install tauri-cli), cargo-audit (cargo install cargo-audit --locked) and, for -Publish, gh.
 #>
 param(
     [string]$Notes = "",
@@ -24,6 +24,11 @@ if ($Config) { $Config = (Resolve-Path $Config).Path; $o = Get-Content $Config -
 $key = Join-Path $env:USERPROFILE ".tauri\hyllflix-updater.key"
 if (-not (Test-Path $key)) { throw "Signing key not found: $key" }
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
+
+Write-Host "== HyllFlix ${version}: security check of the Rust libraries (cargo audit)"
+if (-not (Get-Command cargo-audit -ErrorAction SilentlyContinue)) { throw "cargo-audit is missing: cargo install cargo-audit --locked" }
+Push-Location (Join-Path $root "hyllflix-rs\src-tauri")
+try { cargo audit; if ($LASTEXITCODE) { throw "cargo audit found a known security flaw in a library: update it (cargo update) before releasing" } } finally { Pop-Location }
 
 Write-Host "== HyllFlix ${version}: page"
 Push-Location $root

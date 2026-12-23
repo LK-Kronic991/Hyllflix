@@ -43,6 +43,35 @@ pub fn version() -> &'static str {
     VERSION.get().map(|s| s.as_str()).unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
+/// The navigation lock: the window only ever shows HyllFlix's own page (http://tauri.localhost on Windows).
+fn own_page(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" => true,
+        "about" => url.path() == "blank",
+        "http" | "https" => url.host_str() == Some("tauri.localhost"),
+        _ => false,
+    }
+}
+
+/// "scheme://host" only: a blocked address never puts its path or query (which may hold a token) in the log.
+fn origin_of(url: &tauri::Url) -> String {
+    format!("{}://{}", url.scheme(), url.host_str().unwrap_or(""))
+}
+
+/// Opens a web link in the person's normal browser instead of inside HyllFlix.
+fn open_in_browser(url: &tauri::Url) {
+    if !matches!(url.scheme(), "http" | "https") {
+        return;
+    }
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (verb, target) = (wide("open"), wide(url.as_str()));
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
+    }
+}
+
 /// Anything that ends HyllFlix leaves a line in the log: a Rust panic (any thread) and a Windows-level crash.
 fn crash_logging() {
     let default = std::panic::take_hook();
@@ -303,6 +332,23 @@ fn main() {
                 .focused(!test_window())
                 .additional_browser_args(&browser_args)
                 .initialization_script(&PAGE_INIT.replace("__HIDE__", if show_cursor { "false" } else { "true" }))
+                .on_navigation(|url| {
+                    let ok = own_page(url);
+                    if !ok {
+                        log::line(&format!("navigation lock: refused to leave HyllFlix for {}", origin_of(url)));
+                    }
+                    ok
+                })
+                .on_new_window(|url, _| {
+                    let web = matches!(url.scheme(), "http" | "https");
+                    log::line(&format!(
+                        "navigation lock: pop-up refused for {}{}",
+                        origin_of(&url),
+                        if web { ", opened in the browser instead" } else { "" }
+                    ));
+                    open_in_browser(&url);
+                    tauri::webview::NewWindowResponse::Deny
+                })
                 .build()?;
             // debug builds only: HYLLFLIX_TEST_POS="x,y" puts a test window somewhere out of the way (off-screen)
             #[cfg(debug_assertions)]

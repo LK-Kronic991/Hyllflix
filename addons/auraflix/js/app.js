@@ -338,8 +338,16 @@
         state.client.probeServer($("in-server").value).then(function (info) {
             busy(btn, false);
             $("in-server").value = info.serverUrl;
-            state.bridge.saveSession({ serverUrl: info.serverUrl, serverId: info.serverId, serverName: info.serverName });
-            showProfiles();
+            var go = function () {
+                state.bridge.saveSession({ serverUrl: info.serverUrl, serverId: info.serverId, serverName: info.serverName });
+                showProfiles();
+            };
+            if (!AuraFlix.jf.isUnencryptedInternet(info.serverUrl)) return go();
+            askConfirm({ kicker: "Security", title: "This connection isn't encrypted",
+                         sub: "This server's address starts with http://, so your password and what you watch cross the internet " +
+                              "unencrypted. If your server has an https:// address, use that instead.",
+                         ok: "Continue anyway", danger: true })
+                .then(function (ok) { if (ok) go(); else state.nav.refresh(); });
         }, function (err) {
             busy(btn, false);
             setError("server", err.message);

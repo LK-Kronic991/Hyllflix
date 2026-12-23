@@ -136,6 +136,26 @@
         return url.protocol + "//" + url.host + path;
     }
 
+    /** true for a plain http:// address that is not on the home network: the password and everything else would
+     *  cross the internet unencrypted. Home-network names and addresses, and private tunnels (Tailscale), are fine. */
+    function isUnencryptedInternet(serverUrl) {
+        var url;
+        try { url = new URL(serverUrl); } catch (e) { return false; }
+        if (url.protocol !== "http:") return false;
+        var h = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        if (h.indexOf(":") >= 0) {                                              // IPv6
+            return !(h === "::1" || /^f[cd]/.test(h) || /^fe[89ab]/.test(h));
+        }
+        var ip = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+        if (ip) {
+            var a = +ip[1], b = +ip[2];
+            return !(a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+                     (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127));   // last: Tailscale / CGNAT
+        }
+        if (h.indexOf(".") < 0) return false;                                   // a bare PC name on the network
+        return !/\.(localhost|local|lan|home|internal|home\.arpa|ts\.net)$/.test(h);
+    }
+
     function ticksToSeconds(ticks) { return (ticks || 0) / TICKS_PER_SECOND; }
     function secondsToTicks(seconds) { return Math.round((seconds || 0) * TICKS_PER_SECOND); }
 
@@ -868,6 +888,7 @@
     AuraFlix.JellyfinError = JellyfinError;
     AuraFlix.jf = {
         normalizeServerUrl: normalizeServerUrl,
+        isUnencryptedInternet: isUnencryptedInternet,
         buildQuery: buildQuery,
         ticksToSeconds: ticksToSeconds,
         secondsToTicks: secondsToTicks,
