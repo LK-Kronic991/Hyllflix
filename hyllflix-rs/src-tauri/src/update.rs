@@ -5,7 +5,8 @@
 //!
 //! Page -> Rust: update_check -> {current, available, version?, notes?, date?}; update_install. Progress comes back as
 //! window.__hyllUpdate({phase: "download", got, total} | {phase: "installing"} | {phase: "error", message}).
-//! HYLLFLIX_UPDATE_URL points the check somewhere else (tests); the signature check still applies.
+//! Debug builds only: HYLLFLIX_UPDATE_URL points the check somewhere else (tests); the signature check still applies.
+//! Real releases always ask GitHub.
 
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -24,7 +25,7 @@ fn emit(app: &AppHandle, ev: Value) {
 
 fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
     let mut b = app.updater_builder().timeout(std::time::Duration::from_secs(30));
-    if let Ok(url) = std::env::var("HYLLFLIX_UPDATE_URL") {
+    if let Some(url) = std::env::var("HYLLFLIX_UPDATE_URL").ok().filter(|_| cfg!(debug_assertions)) {
         let u = url.parse().map_err(|e| format!("HYLLFLIX_UPDATE_URL: {e}"))?;
         b = b.endpoints(vec![u]).map_err(|e| e.to_string())?;
     }

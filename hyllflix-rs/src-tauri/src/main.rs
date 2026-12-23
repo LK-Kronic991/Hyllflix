@@ -297,8 +297,8 @@ fn main() {
             discover::discover_servers, help::whats_new, help::report_problem, help::open_logs
         ])
         .setup(move |app| {
-            // HYLLFLIX_DATA_DIR: another data folder (tests; same variable as the Python version)
-            let dir = match std::env::var_os("HYLLFLIX_DATA_DIR") {
+            // HYLLFLIX_DATA_DIR: another data folder (debug builds only: tests)
+            let dir = match std::env::var_os("HYLLFLIX_DATA_DIR").filter(|_| cfg!(debug_assertions)) {
                 Some(d) if !d.is_empty() => std::path::PathBuf::from(d),
                 _ => app.path().app_local_data_dir()?,
             };

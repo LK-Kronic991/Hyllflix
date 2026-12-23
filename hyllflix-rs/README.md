@@ -13,7 +13,7 @@ changing the page).
 Data folder: `%LOCALAPPDATA%\app.hyllflix.desktop` - `auraflix_session.json` (sign-ins, tokens sealed by Windows,
 same format as the Python version) and `logs\hyllflix.log` (MPV's log beside it). First run copies the Python version's sign-ins in.
 
-Environment: `HYLLFLIX_DATA_DIR` (another data folder, for tests), `HYLLFLIX_IMPORT_FROM` (where to import from).
+Test switches, debug builds only (real releases ignore them, and clear WebView2's own `WEBVIEW2_*` variables): `HYLLFLIX_DATA_DIR` (another data folder), `HYLLFLIX_IMPORT_FROM` (where to import from, or `none`), `HYLLFLIX_UPDATE_URL`, `HYLLFLIX_TEST_POS`, `HYLLFLIX_TEST_NOTES`, `HYLLFLIX_DISCOVERY_TARGET`, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (the DevTools port).
 
 Status: Phases 0-3 done - window, page, sign-in storage, log, single instance, Exit, controller (Xbox / PlayStation /
 Nintendo, button icons), the on-screen keyboard, and playback in MPV (controls, Skip Intro, Up Next, Are you still

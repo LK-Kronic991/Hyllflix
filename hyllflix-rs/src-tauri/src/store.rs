@@ -344,10 +344,11 @@ impl Store {
             return None;
         }
         let mut candidates: Vec<PathBuf> = Vec::new();
-        if std::env::var("HYLLFLIX_IMPORT_FROM").map(|v| v.eq_ignore_ascii_case("none")).unwrap_or(false) {
+        let import_from = std::env::var("HYLLFLIX_IMPORT_FROM").ok().filter(|_| cfg!(debug_assertions)); // tests only
+        if import_from.as_deref().map(|v| v.eq_ignore_ascii_case("none")).unwrap_or(false) {
             return None;                                          // tests: start empty
         }
-        if let Ok(p) = std::env::var("HYLLFLIX_IMPORT_FROM") {
+        if let Some(p) = import_from {
             let p = PathBuf::from(p);
             candidates.push(if p.is_dir() { p.join(STORE_FILE) } else { p });
         }

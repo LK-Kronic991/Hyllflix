@@ -297,10 +297,12 @@ fn build_argv(req: &Value, cfg: &Value, ipc_path: &str, log_path: &Path, version
     let mut a: Vec<String> = [
         // borderless fullscreen from the first frame, black, on top
         "--fullscreen", "--force-window=immediate", "--ontop", "--no-border", "--window-maximized=no",
-        "--keep-open=yes", "--idle=no", "--terminal=no", // end of file: HyllFlix decides (next episode / quit)
+        "--keep-open=yes", "--terminal=no",              // end of file: HyllFlix decides (next episode / quit)
+        "--idle=once",                                   // starts with no file: the film arrives over the pipe (below)
         "--input-gamepad=no",                            // HyllFlix owns the controller and sends commands over IPC
         "--save-position-on-quit=no", "--resume-playback=no", // Jellyfin is the one source of resume points
         "--cache=yes", "--network-timeout=60", "--stop-screensaver=yes",
+        "--tls-verify=yes",                               // https servers must show a valid certificate (mpv: off by default)
     ]
     .iter()
     .map(|x| x.to_string())
@@ -348,16 +350,11 @@ fn build_argv(req: &Value, cfg: &Value, ipc_path: &str, log_path: &Path, version
         "always" => a.push("--subs-fallback=yes".into()),
         _ => {}
     }
-    for sub in req.get("externalSubs").and_then(|v| v.as_array()).into_iter().flatten() {
-        if !s(sub, "url").is_empty() {
-            a.push(format!("--sub-file={}", s(sub, "url")));
-        }
-    }
     for x in cfg.get("extra_mpv_args").and_then(|v| v.as_array()).into_iter().flatten() {
         a.push(x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string()));
     }
-    a.push("--".into());
-    a.push(s(req, "streamUrl").to_string());
+    // No film or subtitle address here: they carry the sign-in token, and any program on the PC can read another's
+    // command line. run() hands them to mpv over its private pipe instead.
     a
 }
 
@@ -794,9 +791,22 @@ impl Session {
                         }
                     }
                 }
+                // the film (and its subtitles, once it is open) over the private pipe, as Up Next does
+                let url = s(&self.req, "streamUrl").to_string();
+                let loaded = ipc.send(json!(["loadfile", url.as_str(), "replace"]));
+                if let Err(e) = &loaded {
+                    log(&format!("mpv would not take the film: {}", match e { E::Mpv(m) => m.clone(), _ => "pipe error".into() }));
+                    self.error = "MPV could not open the film".into();
+                    let _ = ipc.send(json!(["quit"]));
+                } else {
+                    self.await_path = Some(url);
+                    self.pending_subs = self.req.get("externalSubs").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                }
                 let now = self.now();
                 let mut last = Last { pos: None, at: now, report: now };
-                let _ = self.mpv_loop(&mut ipc, &mut last);
+                if loaded.is_ok() {
+                    let _ = self.mpv_loop(&mut ipc, &mut last);
+                }
                 // never left behind: wait for mpv to quit (it was asked to), else end it; then read what it wrote
                 if !wait_child(&mut child, Duration::from_secs(5)) {
                     log("mpv did not quit within 5 s - ending it");
@@ -1556,12 +1566,16 @@ impl Session {
     fn mpv_log_error(&self) -> Option<String> {
         let text = std::fs::read_to_string(&self.log_path).ok()?;
         let lines: Vec<&str> = text.lines().collect();
+        if lines.iter().rev().take(200).any(|l| l.to_lowercase().contains("tls certificate verification failed")) {
+            return Some("The server's security certificate isn't valid (expired, self-signed or for another address), \
+                         so HyllFlix won't play from it over https.".into());
+        }
         for line in lines.iter().rev().take(200) {
             let low = line.to_lowercase();
             if low.contains("[e]") || low.contains("[f]") || low.contains("failed to open") || low.contains("http error") {
                 let t = line.trim();
                 let start = t.char_indices().rev().nth(199).map(|(i, _)| i).unwrap_or(0);
-                return Some(t[start..].to_string());
+                return Some(crate::log::redact(&t[start..]).into_owned()); // never a server address or token on screen
             }
         }
         None
@@ -1693,9 +1707,11 @@ mod tests {
         assert!(a.contains(&"--sid=no".to_string()));
         assert!(a.contains(&"--background=color".to_string()));
         assert!(a.contains(&"--osc=no".to_string()));
-        assert!(a.contains(&"--sub-file=http://s/sub.srt".to_string()));
         assert!(!a.iter().any(|x| x.starts_with("--d3d11-adapter")));
-        assert_eq!(a[a.len() - 2], "--");
+        // nothing that carries the token reaches mpv's command line
+        assert!(!a.iter().any(|x| x.contains("api_key") || x.contains("http://s/")), "{a:?}");
+        assert!(a.contains(&"--idle=once".to_string()));
+        assert!(a.contains(&"--tls-verify=yes".to_string()));
         assert!(!ass_card("Show", "S1:E2 \u{b7} Pilot", 7, 0.3, "xbox", false).is_empty());
         assert_eq!(hud_titles(&json!({"title": "Show", "episodeCode": "S1:E2", "episodeTitle": "Pilot"})).1, "S1:E2 \u{b7} Pilot");
     }

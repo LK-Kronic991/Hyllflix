@@ -41,13 +41,28 @@ pub fn merge_args(extra: &str) -> String {
     out.join(" ")
 }
 
-/// The browser arguments for the window. WebView2 lets its environment variable win over the app's arguments, so a
-/// variable that is set (tests: the DevTools port) is folded in here and then cleared, and both apply.
+/// WebView2's own environment switches: another runtime, another profile folder, extra browser arguments (remote
+/// debugging, which would let any program on the PC read the page and the sign-in), or a script debugger.
+const WEBVIEW2_VARS: [&str; 6] = [
+    "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+    "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER",
+    "WEBVIEW2_USER_DATA_FOLDER",
+    "WEBVIEW2_RELEASE_CHANNEL_PREFERENCE",
+    "WEBVIEW2_PIPE_FOR_SCRIPT_DEBUGGER",
+    "WEBVIEW2_WAIT_FOR_SCRIPT_DEBUGGER",
+];
+
+/// The browser arguments for the window. Debug builds fold WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS in (tests: the
+/// DevTools port). Real releases ignore every WebView2 switch: they are cleared before WebView2 can read them.
 pub fn browser_args() -> String {
-    let var = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
-    let extra = std::env::var(var).unwrap_or_default();
-    if !extra.is_empty() {
-        std::env::remove_var(var);
+    let extra = if cfg!(debug_assertions) { std::env::var(WEBVIEW2_VARS[0]).unwrap_or_default() } else { String::new() };
+    for var in WEBVIEW2_VARS {
+        if cfg!(debug_assertions) && var != WEBVIEW2_VARS[0] {
+            continue; // debug builds keep the rest (a runtime or debugger picked on purpose)
+        }
+        if std::env::var_os(var).is_some() {
+            std::env::remove_var(var);
+        }
     }
     merge_args(&extra)
 }
