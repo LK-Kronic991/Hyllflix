@@ -18,6 +18,7 @@
 
 mod cursor;
 mod discover;
+mod help;
 mod log;
 mod pad;
 mod perf;
@@ -64,13 +65,7 @@ fn open_in_browser(url: &tauri::Url) {
     if !matches!(url.scheme(), "http" | "https") {
         return;
     }
-    #[cfg(windows)]
-    unsafe {
-        use windows_sys::Win32::UI::Shell::ShellExecuteW;
-        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-        let (verb, target) = (wide("open"), wide(url.as_str()));
-        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), target.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
-    }
+    help::shell_open(url.as_str());
 }
 
 /// Anything that ends HyllFlix leaves a line in the log: a Rust panic (any thread) and a Windows-level crash.
@@ -299,7 +294,7 @@ fn main() {
             device_info, load_session, save_session, clear_session, load_profiles, save_profiles, log_line, booted,
             exit_app, play, stop_playback, set_up_next, player_info, voice_info, prepare_voice, set_voice_hints,
             start_voice, stop_voice, toggle_fullscreen, update::update_check, update::update_install,
-            discover::discover_servers
+            discover::discover_servers, help::whats_new, help::report_problem, help::open_logs
         ])
         .setup(move |app| {
             // HYLLFLIX_DATA_DIR: another data folder (tests; same variable as the Python version)

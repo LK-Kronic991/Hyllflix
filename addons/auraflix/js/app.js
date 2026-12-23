@@ -62,6 +62,22 @@
         b.classList.add("done");
         setTimeout(function () { b.hidden = true; }, 400);
         try { state.bridge.booted(screen); } catch (e) { /* dev bridge */ }
+        setTimeout(showWhatsNew, 1200);                             // once the start-up fade is done
+    }
+
+    /** First start after an update: that release's notes, once. */
+    function showWhatsNew() {
+        var b = state.bridge;
+        if (!b || typeof b.whatsNew !== "function") return;
+        b.whatsNew().then(function (w) {
+            if (!w || !w.notes) return;
+            var go = function () {
+                if (state.player && state.player.busy) return;      // never over a film
+                askConfirm({ kicker: "What's new", title: "HyllFlix " + w.version, sub: String(w.notes),
+                             ok: "Got it", single: true, notes: true });
+            };
+            if (confirmResolve) setTimeout(go, 4000); else go();
+        });
     }
 
     function boot() {
@@ -202,7 +218,7 @@
         try { state.bridge.reveal().then(go, function () { go(0); }); } catch (e) { go(0); }
     }
 
-    /** Cancel / OK dialog (Cancel focused). Its own nav layer: Left / Right between the buttons, Cross presses one,
+    /** Cancel / OK dialog (Cancel focused; opts.single: just OK, opts.notes: left-aligned text). Its own nav layer: Left / Right between the buttons, Cross presses one,
      *  Circle = Cancel, nothing underneath reacts. opts: { kicker, title, sub, ok, danger } -> Promise<bool> */
     var confirmResolve = null;
     function askConfirm(opts) {
@@ -212,7 +228,9 @@
         $("cm-title").textContent = opts.title || "";
         $("cm-sub").textContent = opts.sub || "";
         $("btn-cm-ok").textContent = opts.ok || "OK";
+        $("btn-cm-cancel").hidden = !!opts.single;                  // a notice: one button
         root.classList.toggle("danger", !!opts.danger);
+        root.classList.toggle("notes", !!opts.notes);
         root.hidden = false;
         requestAnimationFrame(function () { root.classList.add("open"); });
         state.nav.pushLayer({ id: "confirm-modal", root: root, homeRow: "cm",
@@ -834,6 +852,8 @@
         });
         $("st-reset").addEventListener("click", clearPersonalDataFlow);
         $("st-update").addEventListener("click", onUpdateRow);
+        $("st-report").addEventListener("click", reportProblem);
+        $("st-logs").addEventListener("click", function () { state.bridge.openLogs(); });
         $("btn-profile").addEventListener("click", function () {         // Who's Watching? over the home screen
             if (state.profiles) state.profiles.open({ fromHome: true });
         });
@@ -872,10 +892,39 @@
         $("st-pc-unrated-state").textContent = unOn ? "On" : "Off";
         $("st-pc-pin").hidden = !active;
         renderUpdate();
+        renderHelp();
     }
 
     // ------------------------------------------------------------------ updates (Rust HyllFlix: GitHub releases)
     // idle -> checking -> latest | ready -> downloading -> installing (HyllFlix closes, the installer opens it again)
+    /** Help & Feedback rows (native app only). */
+    function renderHelp() {
+        var ok = !!(state.bridge && typeof state.bridge.reportProblem === "function");
+        $("st-help-head").hidden = $("st-report").hidden = $("st-logs").hidden = !ok;
+    }
+
+    /** Report a Problem: versions and screen only (no server address, account or titles), then GitHub in the browser. */
+    function reportProblem() {
+        var row = $("st-report"), st = $("st-report-state");
+        if (row.disabled) return;
+        row.disabled = true;
+        st.textContent = "…";
+        var dpr = global.devicePixelRatio || 1;
+        var page = { screen: Math.round(screen.width * dpr) + "x" + Math.round(screen.height * dpr) + " @" + dpr + "x", server: "" };
+        var withServer = state.client && state.client.serverUrl
+            ? state.client.request("GET", "/System/Info/Public", { auth: false, timeoutMs: 3000 })
+                .then(function (i) { page.server = (i && i.Version) || ""; }, function () {})
+            : Promise.resolve();
+        withServer.then(function () { return state.bridge.reportProblem(page); }).then(function (r) {
+            st.textContent = r && r.copied ? "Details copied" : "Opened";
+            $("st-report-desc").textContent = r && r.copied
+                ? "Details copied: paste them into the report in your browser (Ctrl+V)"
+                : "Couldn't copy the details: describe your PC in the report instead";
+        }, function () {
+            st.textContent = "Failed";
+        }).then(function () { row.disabled = false; });
+    }
+
     var upd = { phase: "idle", info: null, error: "", got: 0, total: 0 };
 
     function renderUpdate() {

@@ -123,6 +123,11 @@ impl Player {
         json!({"players": players, "config": cfg})
     }
 
+    /// Whether mpv can be found (Help & Feedback's details).
+    pub fn mpv_found(&self) -> bool {
+        find_mpv(&self.load_config()).is_some()
+    }
+
     pub fn active(&self) -> bool {
         self.current.lock().unwrap().as_ref().is_some_and(|l| l.alive.load(Ordering::Relaxed))
     }
@@ -816,6 +821,7 @@ impl Session {
                 let _ = child.wait();
             }
         }
+        crate::log::scrub_all(); // mpv's own log: no server address or user name left in it
         self.finish();
     }
 

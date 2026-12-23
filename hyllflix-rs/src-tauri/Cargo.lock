@@ -1674,6 +1674,7 @@ dependencies = [
  "gilrs",
  "image",
  "local-ip-address",
+ "regex",
  "serde_json",
  "tauri",
  "tauri-build",

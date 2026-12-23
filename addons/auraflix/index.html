@@ -781,7 +781,8 @@ html.screen-profiles .pad-legend { display: none !important; }
 .exitc.open { opacity: 1; }
 .exitc-card { width: 34vw; text-align: center; transform: scale(0.96); transition: transform 0.18s var(--ease); }
 .exitc.open .exitc-card { transform: scale(1); }
-.exitc-sub { font-size: 1.05vw; color: var(--text-dim); margin: 0.4vw 0 1.8vw; }
+.exitc-sub { font-size: 1.05vw; color: var(--text-dim); margin: 0.4vw 0 1.8vw; white-space: pre-line; }
+.exitc.notes .exitc-sub { text-align: left; max-height: 50vh; overflow: hidden; line-height: 1.5; }
 .exitc-actions { display: flex; justify-content: center; gap: 1vw; }
 .exitc-actions .btn { min-width: 9vw; justify-content: center; }
 .exitc-actions .exitc-exit.is-focused { background: var(--accent); color: #fff; }
@@ -1302,6 +1303,15 @@ html.af-collections .pad-legend .lg-voice { display: none; }
                 <b class="st-state" id="st-update-state"></b>
             </button>
             <div class="st-progress" id="st-update-bar" hidden><i></i></div>
+
+            <h3 class="st-section" id="st-help-head" hidden>Help &amp; Feedback</h3>
+            <button class="st-row" id="st-report" type="button" tabindex="-1" data-nav-row="st-report" data-nav-col="0" hidden>
+                <span class="st-text"><b>Report a Problem</b><small id="st-report-desc">Copies details about this PC (versions only) and opens HyllFlix's GitHub page in your browser to write the report</small></span>
+                <b class="st-state" id="st-report-state"></b>
+            </button>
+            <button class="st-row" id="st-logs" type="button" tabindex="-1" data-nav-row="st-logs" data-nav-col="0" hidden>
+                <span class="st-text"><b>Open Logs Folder</b><small>Safe to attach to a report: IP and server addresses, your Windows user name, passwords and sign-in details are blanked out. They do list what was played</small></span>
+            </button>
 
             <h3 class="st-section">Personal Data</h3>
             <button class="st-row st-danger" id="st-reset" type="button" tabindex="-1" data-nav-row="st-reset" data-nav-col="0">
@@ -2891,6 +2901,11 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         };
         // Updates from GitHub (update.rs): check, then download + install (HyllFlix closes; the installer reopens it)
         T.checkUpdate = function () { return this._invoke("update_check"); };
+        /** {version, notes} on the first start after an update, otherwise null. */
+        T.whatsNew = function () { return this._invoke("whats_new").catch(function () { return null; }); };
+        /** Copies the bug-report details and opens GitHub's new-issue page: {copied, details}. */
+        T.reportProblem = function (page) { return this._invoke("report_problem", { page: page || {} }); };
+        T.openLogs = function () { return this._invoke("open_logs"); };
         /** Jellyfin servers on the home network: [{name, address, id}] (empty when none answer or on failure). */
         T.discoverServers = function () { return this._invoke("discover_servers").catch(function () { return []; }); };
         T.installUpdate = function (onEvent) {
@@ -7784,6 +7799,22 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         b.classList.add("done");
         setTimeout(function () { b.hidden = true; }, 400);
         try { state.bridge.booted(screen); } catch (e) { /* dev bridge */ }
+        setTimeout(showWhatsNew, 1200);                             // once the start-up fade is done
+    }
+
+    /** First start after an update: that release's notes, once. */
+    function showWhatsNew() {
+        var b = state.bridge;
+        if (!b || typeof b.whatsNew !== "function") return;
+        b.whatsNew().then(function (w) {
+            if (!w || !w.notes) return;
+            var go = function () {
+                if (state.player && state.player.busy) return;      // never over a film
+                askConfirm({ kicker: "What's new", title: "HyllFlix " + w.version, sub: String(w.notes),
+                             ok: "Got it", single: true, notes: true });
+            };
+            if (confirmResolve) setTimeout(go, 4000); else go();
+        });
     }
 
     function boot() {
@@ -7924,7 +7955,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         try { state.bridge.reveal().then(go, function () { go(0); }); } catch (e) { go(0); }
     }
 
-    /** Cancel / OK dialog (Cancel focused). Its own nav layer: Left / Right between the buttons, Cross presses one,
+    /** Cancel / OK dialog (Cancel focused; opts.single: just OK, opts.notes: left-aligned text). Its own nav layer: Left / Right between the buttons, Cross presses one,
      *  Circle = Cancel, nothing underneath reacts. opts: { kicker, title, sub, ok, danger } -> Promise<bool> */
     var confirmResolve = null;
     function askConfirm(opts) {
@@ -7934,7 +7965,9 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         $("cm-title").textContent = opts.title || "";
         $("cm-sub").textContent = opts.sub || "";
         $("btn-cm-ok").textContent = opts.ok || "OK";
+        $("btn-cm-cancel").hidden = !!opts.single;                  // a notice: one button
         root.classList.toggle("danger", !!opts.danger);
+        root.classList.toggle("notes", !!opts.notes);
         root.hidden = false;
         requestAnimationFrame(function () { root.classList.add("open"); });
         state.nav.pushLayer({ id: "confirm-modal", root: root, homeRow: "cm",
@@ -8556,6 +8589,8 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         });
         $("st-reset").addEventListener("click", clearPersonalDataFlow);
         $("st-update").addEventListener("click", onUpdateRow);
+        $("st-report").addEventListener("click", reportProblem);
+        $("st-logs").addEventListener("click", function () { state.bridge.openLogs(); });
         $("btn-profile").addEventListener("click", function () {         // Who's Watching? over the home screen
             if (state.profiles) state.profiles.open({ fromHome: true });
         });
@@ -8594,10 +8629,39 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         $("st-pc-unrated-state").textContent = unOn ? "On" : "Off";
         $("st-pc-pin").hidden = !active;
         renderUpdate();
+        renderHelp();
     }
 
     // ------------------------------------------------------------------ updates (Rust HyllFlix: GitHub releases)
     // idle -> checking -> latest | ready -> downloading -> installing (HyllFlix closes, the installer opens it again)
+    /** Help & Feedback rows (native app only). */
+    function renderHelp() {
+        var ok = !!(state.bridge && typeof state.bridge.reportProblem === "function");
+        $("st-help-head").hidden = $("st-report").hidden = $("st-logs").hidden = !ok;
+    }
+
+    /** Report a Problem: versions and screen only (no server address, account or titles), then GitHub in the browser. */
+    function reportProblem() {
+        var row = $("st-report"), st = $("st-report-state");
+        if (row.disabled) return;
+        row.disabled = true;
+        st.textContent = "…";
+        var dpr = global.devicePixelRatio || 1;
+        var page = { screen: Math.round(screen.width * dpr) + "x" + Math.round(screen.height * dpr) + " @" + dpr + "x", server: "" };
+        var withServer = state.client && state.client.serverUrl
+            ? state.client.request("GET", "/System/Info/Public", { auth: false, timeoutMs: 3000 })
+                .then(function (i) { page.server = (i && i.Version) || ""; }, function () {})
+            : Promise.resolve();
+        withServer.then(function () { return state.bridge.reportProblem(page); }).then(function (r) {
+            st.textContent = r && r.copied ? "Details copied" : "Opened";
+            $("st-report-desc").textContent = r && r.copied
+                ? "Details copied: paste them into the report in your browser (Ctrl+V)"
+                : "Couldn't copy the details: describe your PC in the report instead";
+        }, function () {
+            st.textContent = "Failed";
+        }).then(function () { row.disabled = false; });
+    }
+
     var upd = { phase: "idle", info: null, error: "", got: 0, total: 0 };
 
     function renderUpdate() {

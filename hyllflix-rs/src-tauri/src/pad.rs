@@ -316,7 +316,7 @@ mod xinput {
 /// front (the focus sits in WebView2's child window, run by another process), which kept the pad silent.
 #[cfg(windows)]
 fn in_front(ours: isize) -> (bool, String) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GetForegroundWindow, GetWindowTextW,
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GetForegroundWindow,
                                                       GetWindowThreadProcessId, GA_ROOTOWNER};
     unsafe {
         let fg = GetForegroundWindow();
@@ -332,9 +332,21 @@ fn in_front(ours: isize) -> (bool, String) {
         if pid == std::process::id() {
             return (true, String::new());
         }
-        let mut buf = [0u16; 120];
-        let n = GetWindowTextW(fg, buf.as_mut_ptr(), buf.len() as i32).max(0) as usize;
-        (false, format!("\"{}\" (process {pid})", String::from_utf16_lossy(&buf[..n])))
+        // the program's file name only (never its window title, which can be a page or document name: logs get shared)
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
+        let mut name = String::from("another program");
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if !h.is_null() {
+            let mut buf = [0u16; 520];
+            let mut len = buf.len() as u32;
+            if QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0 {
+                let full = String::from_utf16_lossy(&buf[..len as usize]);
+                name = full.rsplit(['\\', '/']).next().unwrap_or("another program").to_string();
+            }
+            CloseHandle(h);
+        }
+        (false, name)
     }
 }
 

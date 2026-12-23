@@ -39,13 +39,14 @@ try { & $py dev\build_single.py; if ($LASTEXITCODE) { throw "page build failed" 
 Write-Host "== installer (signed for the updater)"
 $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $key -Raw).Trim()
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+$env:HYLLFLIX_RELEASE_NOTES = $Notes                     # built in: the "What's new" card after updating
 Push-Location $tauri
 try {
     if ($Config) { cargo tauri build --config $Config } else { cargo tauri build }
     if ($LASTEXITCODE) { throw "cargo tauri build failed" }
 } finally {
     Pop-Location
-    Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY, Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD, Env:HYLLFLIX_RELEASE_NOTES -ErrorAction SilentlyContinue
 }
 
 $name = "HyllFlix_${version}_x64-setup.exe"

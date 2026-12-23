@@ -354,6 +354,11 @@
         };
         // Updates from GitHub (update.rs): check, then download + install (HyllFlix closes; the installer reopens it)
         T.checkUpdate = function () { return this._invoke("update_check"); };
+        /** {version, notes} on the first start after an update, otherwise null. */
+        T.whatsNew = function () { return this._invoke("whats_new").catch(function () { return null; }); };
+        /** Copies the bug-report details and opens GitHub's new-issue page: {copied, details}. */
+        T.reportProblem = function (page) { return this._invoke("report_problem", { page: page || {} }); };
+        T.openLogs = function () { return this._invoke("open_logs"); };
         /** Jellyfin servers on the home network: [{name, address, id}] (empty when none answer or on failure). */
         T.discoverServers = function () { return this._invoke("discover_servers").catch(function () { return []; }); };
         T.installUpdate = function (onEvent) {
