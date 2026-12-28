@@ -167,37 +167,6 @@
 
     <!-- ======================== Browse ======================== -->
     <div class="app" id="app" hidden>
-        <header class="topbar" id="topbar" data-nav-row="topbar">
-            <span class="wordmark">HYLL<span>FLIX</span></span>
-            <nav class="topnav">
-                <button class="topnav-btn" id="btn-search" type="button" tabindex="-1" data-nav-col="0">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                    <span>Search</span>
-                </button>
-                <button class="topnav-btn" id="btn-films" type="button" tabindex="-1" data-nav-col="1">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3v2h-2V3H8v2H6V3H4v18h2v-2h2v2h8v-2h2v2h2V3h-2zM8 17H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6V7h2v2zm10 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
-                    <span>Films</span>
-                </button>
-                <button class="topnav-btn" id="btn-shows" type="button" tabindex="-1" data-nav-col="2">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18v11zM9 10v7l6-3.5z"/></svg>
-                    <span>TV Shows</span>
-                </button>
-                <button class="topnav-btn" id="btn-collections" type="button" tabindex="-1" data-nav-col="3">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V5H5v-.5A1.5 1.5 0 0 1 6.5 3zM4.5 6.5h15A1.5 1.5 0 0 1 21 8v.5H3V8a1.5 1.5 0 0 1 1.5-1.5zM3.5 10h17A1.5 1.5 0 0 1 22 11.5v8A1.5 1.5 0 0 1 20.5 21h-17A1.5 1.5 0 0 1 2 19.5v-8A1.5 1.5 0 0 1 3.5 10zm6 2.6v5.8l5-2.9z"/></svg>
-                    <span>Collections</span>
-                </button>
-                <button class="topnav-btn" id="btn-settings" type="button" tabindex="-1" data-nav-col="4">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
-                    <span>Settings</span>
-                </button>
-            </nav>
-            <div class="who">
-                <button class="profile" id="btn-profile" type="button" tabindex="-1" data-nav-col="5" title="Switch profile">
-                    <span class="profile-name" id="who-name"></span><span class="avatar" id="who-avatar"></span>
-                    <span class="profile-hint">Switch Profile</span>
-                </button>
-            </div>
-        </header>
 
         <section class="hero loading" id="hero" data-nav-row="hero">
             <div class="hero-backdrop" id="hero-backdrop"></div>
@@ -211,6 +180,39 @@
 
         <main class="rails" id="rails"></main>
     </div>
+
+    <!-- the top bar: outside #app so it can stay above Films, TV Shows and Collections (and Up reaches it there) -->
+    <header class="topbar" id="topbar" data-nav-row="topbar">
+        <span class="wordmark">HYLL<span>FLIX</span></span>
+        <nav class="topnav">
+            <button class="topnav-btn" id="btn-search" type="button" tabindex="-1" data-nav-col="0">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <span>Search</span>
+            </button>
+            <button class="topnav-btn" id="btn-films" type="button" tabindex="-1" data-nav-col="1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3v2h-2V3H8v2H6V3H4v18h2v-2h2v2h8v-2h2v2h2V3h-2zM8 17H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6V7h2v2zm10 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
+                <span>Films</span>
+            </button>
+            <button class="topnav-btn" id="btn-shows" type="button" tabindex="-1" data-nav-col="2">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18v11zM9 10v7l6-3.5z"/></svg>
+                <span>TV Shows</span>
+            </button>
+            <button class="topnav-btn" id="btn-collections" type="button" tabindex="-1" data-nav-col="3">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V5H5v-.5A1.5 1.5 0 0 1 6.5 3zM4.5 6.5h15A1.5 1.5 0 0 1 21 8v.5H3V8a1.5 1.5 0 0 1 1.5-1.5zM3.5 10h17A1.5 1.5 0 0 1 22 11.5v8A1.5 1.5 0 0 1 20.5 21h-17A1.5 1.5 0 0 1 2 19.5v-8A1.5 1.5 0 0 1 3.5 10zm6 2.6v5.8l5-2.9z"/></svg>
+                <span>Collections</span>
+            </button>
+            <button class="topnav-btn" id="btn-settings" type="button" tabindex="-1" data-nav-col="4">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+                <span>Settings</span>
+            </button>
+        </nav>
+        <div class="who">
+            <button class="profile" id="btn-profile" type="button" tabindex="-1" data-nav-col="5" title="Switch profile">
+                <span class="profile-name" id="who-name"></span><span class="avatar" id="who-avatar"></span>
+                <span class="profile-hint">Switch Profile</span>
+            </button>
+        </div>
+    </header>
 
     <!-- ======================== Search (its own navigation layer; PS5 keyboard for typing) ======================== -->
     <section class="search" id="search" hidden>

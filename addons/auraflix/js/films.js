@@ -27,7 +27,7 @@
     var PAGE_SIZE = 120;                      // a multiple of COLS: every page ends on a full row
     var KINDS = {
         films: {
-            rootId: "films", layer: "films", itemType: "Movie", title: "Films", allLabel: "All Films",
+            rootId: "films", layer: "films", barBtn: "btn-films", itemType: "Movie", title: "Films", allLabel: "All Films",
             one: "film", many: "films", loading: "Loading your films\u2026",
             emptyGenre: "No films in this genre are shared with you.", empty: "No films on this server are shared with you yet.",
             genreTitle: function (name) { return name + " Films"; },
@@ -39,7 +39,7 @@
             ]
         },
         shows: {
-            rootId: "shows", layer: "shows", itemType: "Series", title: "TV Shows", allLabel: "All Shows",
+            rootId: "shows", layer: "shows", barBtn: "btn-shows", itemType: "Series", title: "TV Shows", allLabel: "All Shows",
             one: "show", many: "shows", loading: "Loading your shows\u2026",
             emptyGenre: "No shows in this genre are shared with you.", empty: "No shows on this server are shared with you yet.",
             genreTitle: function (name) { return name + " Shows"; },
@@ -53,6 +53,13 @@
     };
 
     /** ctx: { client, nav, details, myList }; kind: "films" | "shows" */
+    /** Up into the top bar lands on the screen's own button (Films / TV Shows / Collections). */
+    function barMemory(id) {
+        var b = doc.getElementById(id);
+        return b ? { topbar: { key: b.dataset.navCol, index: Number(b.dataset.navCol) } } : {};
+    }
+    ui.barMemory = barMemory;
+
     function BrowseView(ctx, kind) {
         var k = this.kind = KINDS[kind] || KINDS.films;
         this.ctx = ctx;
@@ -106,6 +113,8 @@
 
             nav.pushLayer({
                 id: this.kind.layer, root: this.root, scroller: this.root, homeRow: this.kind.layer + "-genres", vAlign: "nearest",
+                lead: nav.bar ? [nav.bar] : null, topRows: ["topbar"],          // the top bar stays: Up reaches it
+                memory: barMemory(this.kind.barBtn),                            // ... on this screen's own button
                 restoreTo: originEl || null,
                 onBack: function () { self.close(); return true; },
                 onOptions: function (node) {

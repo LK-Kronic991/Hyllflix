@@ -45,6 +45,13 @@ button { font: inherit; color: inherit; }
     transition: background-color 0.3s;
 }
 .topbar.solid { background-color: rgba(11, 11, 15, 0.94); }
+#app[hidden] ~ .topbar { display: none; }
+/* Films, TV Shows and Collections keep the bar: it sits above them (they start just below it) and Up reaches it */
+body:has(> #films:not([hidden])) > .topbar, body:has(> #shows:not([hidden])) > .topbar,
+body:has(> #collections:not([hidden])) > .topbar { z-index: 38; background: var(--bg); }
+/* the screen you are on */
+body:has(> #films:not([hidden])) #btn-films:not(.is-focused), body:has(> #shows:not([hidden])) #btn-shows:not(.is-focused),
+body:has(> #collections:not([hidden])) #btn-collections:not(.is-focused) { color: #fff; background: rgba(255, 255, 255, 0.12); }
 .wordmark { font-size: 1.9vw; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); text-shadow: 0 0 1.2vw var(--accent-glow); }
 .wordmark span { color: var(--text); font-weight: 300; }
 .topbar .who { margin-left: auto; display: flex; align-items: center; gap: 0.8vw; font-size: 0.95vw; color: var(--text-dim); }
@@ -896,7 +903,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
 /* ---- Films: every film by genre (genre pills + sort, then a paged poster grid) */
 .films {
-    position: fixed; inset: 0; z-index: 36; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; background: var(--bg);
+    position: fixed; inset: 5.2vw 0 0 0; z-index: 36; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; background: var(--bg);
     opacity: 0; transition: opacity 0.25s ease;
 }
 .films::-webkit-scrollbar { display: none; }
@@ -919,12 +926,13 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
 /* ---- Collections tab: a grid of franchise cards */
 .collections {
-    position: fixed; inset: 0; z-index: 37; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; background: var(--bg);
+    position: fixed; inset: 5.2vw 0 0 0; z-index: 37; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; background: var(--bg);
     opacity: 0; transition: opacity 0.25s ease;
 }
 .collections::-webkit-scrollbar { display: none; }
 .collections.open { opacity: 1; }
 .colls-head { padding: 4.6vw var(--gutter) 1.2vw; }
+.films > .colls-head, .collections > .colls-head { padding-top: 1.6vw; }      /* already below the bar */
 .colls-title { font-size: 3vw; font-weight: 800; margin: 0.2vw 0 0.3vw; }
 .colls-sub { margin: 0; font-size: 1vw; color: var(--text-dim); max-width: 60vw; line-height: 1.5; }
 .colls-grid { padding: 1vw var(--gutter) 10vh; display: flex; flex-direction: column; gap: 2.4vw; }
@@ -1181,37 +1189,6 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
     <!-- ======================== Browse ======================== -->
     <div class="app" id="app" hidden>
-        <header class="topbar" id="topbar" data-nav-row="topbar">
-            <span class="wordmark">HYLL<span>FLIX</span></span>
-            <nav class="topnav">
-                <button class="topnav-btn" id="btn-search" type="button" tabindex="-1" data-nav-col="0">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-                    <span>Search</span>
-                </button>
-                <button class="topnav-btn" id="btn-films" type="button" tabindex="-1" data-nav-col="1">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3v2h-2V3H8v2H6V3H4v18h2v-2h2v2h8v-2h2v2h2V3h-2zM8 17H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6V7h2v2zm10 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
-                    <span>Films</span>
-                </button>
-                <button class="topnav-btn" id="btn-shows" type="button" tabindex="-1" data-nav-col="2">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18v11zM9 10v7l6-3.5z"/></svg>
-                    <span>TV Shows</span>
-                </button>
-                <button class="topnav-btn" id="btn-collections" type="button" tabindex="-1" data-nav-col="3">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V5H5v-.5A1.5 1.5 0 0 1 6.5 3zM4.5 6.5h15A1.5 1.5 0 0 1 21 8v.5H3V8a1.5 1.5 0 0 1 1.5-1.5zM3.5 10h17A1.5 1.5 0 0 1 22 11.5v8A1.5 1.5 0 0 1 20.5 21h-17A1.5 1.5 0 0 1 2 19.5v-8A1.5 1.5 0 0 1 3.5 10zm6 2.6v5.8l5-2.9z"/></svg>
-                    <span>Collections</span>
-                </button>
-                <button class="topnav-btn" id="btn-settings" type="button" tabindex="-1" data-nav-col="4">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
-                    <span>Settings</span>
-                </button>
-            </nav>
-            <div class="who">
-                <button class="profile" id="btn-profile" type="button" tabindex="-1" data-nav-col="5" title="Switch profile">
-                    <span class="profile-name" id="who-name"></span><span class="avatar" id="who-avatar"></span>
-                    <span class="profile-hint">Switch Profile</span>
-                </button>
-            </div>
-        </header>
 
         <section class="hero loading" id="hero" data-nav-row="hero">
             <div class="hero-backdrop" id="hero-backdrop"></div>
@@ -1225,6 +1202,39 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
         <main class="rails" id="rails"></main>
     </div>
+
+    <!-- the top bar: outside #app so it can stay above Films, TV Shows and Collections (and Up reaches it there) -->
+    <header class="topbar" id="topbar" data-nav-row="topbar">
+        <span class="wordmark">HYLL<span>FLIX</span></span>
+        <nav class="topnav">
+            <button class="topnav-btn" id="btn-search" type="button" tabindex="-1" data-nav-col="0">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <span>Search</span>
+            </button>
+            <button class="topnav-btn" id="btn-films" type="button" tabindex="-1" data-nav-col="1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3v2h-2V3H8v2H6V3H4v18h2v-2h2v2h8v-2h2v2h2V3h-2zM8 17H6v-2h2v2zm0-4H6v-2h2v2zm0-4H6V7h2v2zm10 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V7h2v2z"/></svg>
+                <span>Films</span>
+            </button>
+            <button class="topnav-btn" id="btn-shows" type="button" tabindex="-1" data-nav-col="2">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm0 13H3V8h18v11zM9 10v7l6-3.5z"/></svg>
+                <span>TV Shows</span>
+            </button>
+            <button class="topnav-btn" id="btn-collections" type="button" tabindex="-1" data-nav-col="3">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3h11A1.5 1.5 0 0 1 19 4.5V5H5v-.5A1.5 1.5 0 0 1 6.5 3zM4.5 6.5h15A1.5 1.5 0 0 1 21 8v.5H3V8a1.5 1.5 0 0 1 1.5-1.5zM3.5 10h17A1.5 1.5 0 0 1 22 11.5v8A1.5 1.5 0 0 1 20.5 21h-17A1.5 1.5 0 0 1 2 19.5v-8A1.5 1.5 0 0 1 3.5 10zm6 2.6v5.8l5-2.9z"/></svg>
+                <span>Collections</span>
+            </button>
+            <button class="topnav-btn" id="btn-settings" type="button" tabindex="-1" data-nav-col="4">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+                <span>Settings</span>
+            </button>
+        </nav>
+        <div class="who">
+            <button class="profile" id="btn-profile" type="button" tabindex="-1" data-nav-col="5" title="Switch profile">
+                <span class="profile-name" id="who-name"></span><span class="avatar" id="who-avatar"></span>
+                <span class="profile-hint">Switch Profile</span>
+            </button>
+        </div>
+    </header>
 
     <!-- ======================== Search (its own navigation layer; PS5 keyboard for typing) ======================== -->
     <section class="search" id="search" hidden>
@@ -3886,17 +3896,22 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         this.onFocus = opts.onFocus || null;            // (el, rowEl, nav)
         this.onKey = opts.onKey || null;                // (action, el, nav) -> true if handled (e.g. PIN pad: up / down = digit)
         this.rowId = null;
-        this.memory = {};                               // rowId -> {key, index}
+        this.memory = opts.memory || {};                // rowId -> {key, index} (a layer may start with some, e.g. its bar button)
         this.el = null;
         this.rowIndex = 0;                              // last row index, used when the focused row disappears
         this.touched = false;                           // user moved since the layer opened
         this.restoreTo = opts.restoreTo || null;        // element to re-focus on the layer below when this one closes
+        this.lead = opts.lead || [];                    // rows outside root that come first (the top bar)
     }
 
+    /** In this layer: inside its root, or in one of its lead rows (the top bar). */
+    Layer.prototype.contains = function (el) {
+        return !!el && (this.root.contains(el) || this.lead.some(function (row) { return row.contains(el); }));
+    };
+
     Layer.prototype.rows = function () {
-        return Array.prototype.filter.call(this.root.querySelectorAll(ROW_SEL), function (row) {
-            return visible(row) && itemsOf(row).length > 0;
-        });
+        var usable = function (row) { return visible(row) && itemsOf(row).length > 0; };
+        return this.lead.filter(usable).concat(Array.prototype.filter.call(this.root.querySelectorAll(ROW_SEL), usable));
     };
 
     // ------------------------------------------------------------------ engine
@@ -3965,7 +3980,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
             if (!wasTop) return;
             var below = this.top();
             if (!below) return;
-            if (layer.restoreTo && layer.restoreTo.isConnected && below.root.contains(layer.restoreTo)) {
+            if (layer.restoreTo && layer.restoreTo.isConnected && below.contains(layer.restoreTo)) {
                 this.focusElement(layer.restoreTo, { scroll: false });
             } else {
                 below.el = null;
@@ -3992,7 +4007,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
                 var home = rows.filter(function (r) { return r.dataset.navRow === l.homeRow; })[0];
                 if (home && (!l.el || l.rowId !== l.homeRow)) { this._focusIn(l, home, 0, { scroll: true, smooth: false }); return; }
             }
-            if (l.el && l.el.isConnected && usable(l.el) && l.root.contains(l.el)) {
+            if (l.el && l.el.isConnected && usable(l.el) && l.contains(l.el)) {
                 this._sync(l);                               // still valid: only indices may have shifted
                 return;
             }
@@ -4016,7 +4031,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
         focusElement: function (el, opts) {
             var l = this.top();
-            if (!l || !el || !l.root.contains(el)) return false;
+            if (!l || !el || !l.contains(el)) return false;
             var row = el.closest(ROW_SEL);
             if (!row) return false;
             var idx = itemsOf(row).indexOf(el);
@@ -4202,7 +4217,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
             this._setMode("mouse");
             var l = this.top();
             var t = e.target && e.target.closest ? e.target.closest(ITEM_SEL) : null;
-            if (l && t && t !== l.el && l.root.contains(t) && usable(t)) {
+            if (l && t && t !== l.el && l.contains(t) && usable(t)) {
                 l.touched = true;
                 this.focusElement(t, { scroll: false });
             }
@@ -7368,6 +7383,8 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
             nav.pushLayer({
                 id: "collections", root: this.root, scroller: this.root, homeRow: "cg-0", vAlign: "nearest",
+                lead: nav.bar ? [nav.bar] : null, topRows: ["topbar"],          // the top bar stays: Up reaches it
+                memory: AuraFlix.ui.barMemory ? AuraFlix.ui.barMemory("btn-collections") : {},
                 restoreTo: originEl || null,
                 onBack: function () { self.close(); return true; },
                 onOptions: function (node) {
@@ -7458,7 +7475,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
     var PAGE_SIZE = 120;                      // a multiple of COLS: every page ends on a full row
     var KINDS = {
         films: {
-            rootId: "films", layer: "films", itemType: "Movie", title: "Films", allLabel: "All Films",
+            rootId: "films", layer: "films", barBtn: "btn-films", itemType: "Movie", title: "Films", allLabel: "All Films",
             one: "film", many: "films", loading: "Loading your films\u2026",
             emptyGenre: "No films in this genre are shared with you.", empty: "No films on this server are shared with you yet.",
             genreTitle: function (name) { return name + " Films"; },
@@ -7470,7 +7487,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
             ]
         },
         shows: {
-            rootId: "shows", layer: "shows", itemType: "Series", title: "TV Shows", allLabel: "All Shows",
+            rootId: "shows", layer: "shows", barBtn: "btn-shows", itemType: "Series", title: "TV Shows", allLabel: "All Shows",
             one: "show", many: "shows", loading: "Loading your shows\u2026",
             emptyGenre: "No shows in this genre are shared with you.", empty: "No shows on this server are shared with you yet.",
             genreTitle: function (name) { return name + " Shows"; },
@@ -7484,6 +7501,13 @@ html.af-collections .pad-legend .lg-voice { display: none; }
     };
 
     /** ctx: { client, nav, details, myList }; kind: "films" | "shows" */
+    /** Up into the top bar lands on the screen's own button (Films / TV Shows / Collections). */
+    function barMemory(id) {
+        var b = doc.getElementById(id);
+        return b ? { topbar: { key: b.dataset.navCol, index: Number(b.dataset.navCol) } } : {};
+    }
+    ui.barMemory = barMemory;
+
     function BrowseView(ctx, kind) {
         var k = this.kind = KINDS[kind] || KINDS.films;
         this.ctx = ctx;
@@ -7537,6 +7561,8 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
             nav.pushLayer({
                 id: this.kind.layer, root: this.root, scroller: this.root, homeRow: this.kind.layer + "-genres", vAlign: "nearest",
+                lead: nav.bar ? [nav.bar] : null, topRows: ["topbar"],          // the top bar stays: Up reaches it
+                memory: barMemory(this.kind.barBtn),                            // ... on this screen's own button
                 restoreTo: originEl || null,
                 onBack: function () { self.close(); return true; },
                 onOptions: function (node) {
@@ -7819,6 +7845,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
     function boot() {
         state.nav.attach();
+        state.nav.bar = $("topbar");                     // Films / TV Shows / Collections keep it as their first row
         stage("bridge");
         AuraFlix.connectBridge().then(function (bridge) {
             state.bridge = bridge;
@@ -8241,7 +8268,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
     function homeLayer() {
         return {
-            id: "home", root: $("app"), scroller: $("app"), homeRow: "hero", topRows: ["topbar", "hero"],
+            id: "home", root: $("app"), scroller: $("app"), homeRow: "hero", topRows: ["topbar", "hero"], lead: [$("topbar")],
             vAlign: "anchor", anchorRatio: 0.15,
             onBack: function (nav) {
                 // B bubbles up: from any rail (or the topbar) back to the hero first, then out to the XMB
@@ -8552,10 +8579,20 @@ html.af-collections .pad-legend .lg-voice { display: none; }
 
     // ------------------------------------------------------------------ wiring
     function wireApp() {
-        $("btn-search").addEventListener("click", function () { if (state.search) state.search.open($("btn-search")); });
-        $("btn-films").addEventListener("click", function () { if (state.films) state.films.open($("btn-films")); });
-        $("btn-shows").addEventListener("click", function () { if (state.shows) state.shows.open($("btn-shows")); });
-        $("btn-collections").addEventListener("click", function () { if (state.collections) state.collections.open($("btn-collections")); });
+        // the bar also shows over Films / TV Shows / Collections: going somewhere else from there closes that screen first
+        var leaveBrowse = function (keep) {
+            ["films", "shows", "collections"].forEach(function (k) {
+                var v = state[k];
+                if (v && v !== keep && v.isOpen()) v.close();
+            });
+        };
+        $("btn-search").addEventListener("click", function () { leaveBrowse(); if (state.search) state.search.open($("btn-search")); });
+        $("btn-films").addEventListener("click", function () { leaveBrowse(state.films); if (state.films) state.films.open($("btn-films")); });
+        $("btn-shows").addEventListener("click", function () { leaveBrowse(state.shows); if (state.shows) state.shows.open($("btn-shows")); });
+        $("btn-collections").addEventListener("click", function () {
+            leaveBrowse(state.collections);
+            if (state.collections) state.collections.open($("btn-collections"));
+        });
         $("btn-settings").addEventListener("click", openSettings);
         $("st-still").addEventListener("click", function () {
             var on = state.profiles.getPref("stillWatching", true) === false;       // flip
@@ -8592,6 +8629,7 @@ html.af-collections .pad-legend .lg-voice { display: none; }
         $("st-report").addEventListener("click", reportProblem);
         $("st-logs").addEventListener("click", function () { state.bridge.openLogs(); });
         $("btn-profile").addEventListener("click", function () {         // Who's Watching? over the home screen
+            leaveBrowse();
             if (state.profiles) state.profiles.open({ fromHome: true });
         });
         var app = $("app"), bar = $("topbar");

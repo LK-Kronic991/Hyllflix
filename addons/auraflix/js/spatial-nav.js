@@ -118,17 +118,22 @@
         this.onFocus = opts.onFocus || null;            // (el, rowEl, nav)
         this.onKey = opts.onKey || null;                // (action, el, nav) -> true if handled (e.g. PIN pad: up / down = digit)
         this.rowId = null;
-        this.memory = {};                               // rowId -> {key, index}
+        this.memory = opts.memory || {};                // rowId -> {key, index} (a layer may start with some, e.g. its bar button)
         this.el = null;
         this.rowIndex = 0;                              // last row index, used when the focused row disappears
         this.touched = false;                           // user moved since the layer opened
         this.restoreTo = opts.restoreTo || null;        // element to re-focus on the layer below when this one closes
+        this.lead = opts.lead || [];                    // rows outside root that come first (the top bar)
     }
 
+    /** In this layer: inside its root, or in one of its lead rows (the top bar). */
+    Layer.prototype.contains = function (el) {
+        return !!el && (this.root.contains(el) || this.lead.some(function (row) { return row.contains(el); }));
+    };
+
     Layer.prototype.rows = function () {
-        return Array.prototype.filter.call(this.root.querySelectorAll(ROW_SEL), function (row) {
-            return visible(row) && itemsOf(row).length > 0;
-        });
+        var usable = function (row) { return visible(row) && itemsOf(row).length > 0; };
+        return this.lead.filter(usable).concat(Array.prototype.filter.call(this.root.querySelectorAll(ROW_SEL), usable));
     };
 
     // ------------------------------------------------------------------ engine
@@ -197,7 +202,7 @@
             if (!wasTop) return;
             var below = this.top();
             if (!below) return;
-            if (layer.restoreTo && layer.restoreTo.isConnected && below.root.contains(layer.restoreTo)) {
+            if (layer.restoreTo && layer.restoreTo.isConnected && below.contains(layer.restoreTo)) {
                 this.focusElement(layer.restoreTo, { scroll: false });
             } else {
                 below.el = null;
@@ -224,7 +229,7 @@
                 var home = rows.filter(function (r) { return r.dataset.navRow === l.homeRow; })[0];
                 if (home && (!l.el || l.rowId !== l.homeRow)) { this._focusIn(l, home, 0, { scroll: true, smooth: false }); return; }
             }
-            if (l.el && l.el.isConnected && usable(l.el) && l.root.contains(l.el)) {
+            if (l.el && l.el.isConnected && usable(l.el) && l.contains(l.el)) {
                 this._sync(l);                               // still valid: only indices may have shifted
                 return;
             }
@@ -248,7 +253,7 @@
 
         focusElement: function (el, opts) {
             var l = this.top();
-            if (!l || !el || !l.root.contains(el)) return false;
+            if (!l || !el || !l.contains(el)) return false;
             var row = el.closest(ROW_SEL);
             if (!row) return false;
             var idx = itemsOf(row).indexOf(el);
@@ -434,7 +439,7 @@
             this._setMode("mouse");
             var l = this.top();
             var t = e.target && e.target.closest ? e.target.closest(ITEM_SEL) : null;
-            if (l && t && t !== l.el && l.root.contains(t) && usable(t)) {
+            if (l && t && t !== l.el && l.contains(t) && usable(t)) {
                 l.touched = true;
                 this.focusElement(t, { scroll: false });
             }

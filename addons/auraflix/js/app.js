@@ -82,6 +82,7 @@
 
     function boot() {
         state.nav.attach();
+        state.nav.bar = $("topbar");                     // Films / TV Shows / Collections keep it as their first row
         stage("bridge");
         AuraFlix.connectBridge().then(function (bridge) {
             state.bridge = bridge;
@@ -504,7 +505,7 @@
 
     function homeLayer() {
         return {
-            id: "home", root: $("app"), scroller: $("app"), homeRow: "hero", topRows: ["topbar", "hero"],
+            id: "home", root: $("app"), scroller: $("app"), homeRow: "hero", topRows: ["topbar", "hero"], lead: [$("topbar")],
             vAlign: "anchor", anchorRatio: 0.15,
             onBack: function (nav) {
                 // B bubbles up: from any rail (or the topbar) back to the hero first, then out to the XMB
@@ -815,10 +816,20 @@
 
     // ------------------------------------------------------------------ wiring
     function wireApp() {
-        $("btn-search").addEventListener("click", function () { if (state.search) state.search.open($("btn-search")); });
-        $("btn-films").addEventListener("click", function () { if (state.films) state.films.open($("btn-films")); });
-        $("btn-shows").addEventListener("click", function () { if (state.shows) state.shows.open($("btn-shows")); });
-        $("btn-collections").addEventListener("click", function () { if (state.collections) state.collections.open($("btn-collections")); });
+        // the bar also shows over Films / TV Shows / Collections: going somewhere else from there closes that screen first
+        var leaveBrowse = function (keep) {
+            ["films", "shows", "collections"].forEach(function (k) {
+                var v = state[k];
+                if (v && v !== keep && v.isOpen()) v.close();
+            });
+        };
+        $("btn-search").addEventListener("click", function () { leaveBrowse(); if (state.search) state.search.open($("btn-search")); });
+        $("btn-films").addEventListener("click", function () { leaveBrowse(state.films); if (state.films) state.films.open($("btn-films")); });
+        $("btn-shows").addEventListener("click", function () { leaveBrowse(state.shows); if (state.shows) state.shows.open($("btn-shows")); });
+        $("btn-collections").addEventListener("click", function () {
+            leaveBrowse(state.collections);
+            if (state.collections) state.collections.open($("btn-collections"));
+        });
         $("btn-settings").addEventListener("click", openSettings);
         $("st-still").addEventListener("click", function () {
             var on = state.profiles.getPref("stillWatching", true) === false;       // flip
@@ -855,6 +866,7 @@
         $("st-report").addEventListener("click", reportProblem);
         $("st-logs").addEventListener("click", function () { state.bridge.openLogs(); });
         $("btn-profile").addEventListener("click", function () {         // Who's Watching? over the home screen
+            leaveBrowse();
             if (state.profiles) state.profiles.open({ fromHome: true });
         });
         var app = $("app"), bar = $("topbar");

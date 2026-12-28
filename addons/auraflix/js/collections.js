@@ -243,6 +243,8 @@
 
             nav.pushLayer({
                 id: "collections", root: this.root, scroller: this.root, homeRow: "cg-0", vAlign: "nearest",
+                lead: nav.bar ? [nav.bar] : null, topRows: ["topbar"],          // the top bar stays: Up reaches it
+                memory: AuraFlix.ui.barMemory ? AuraFlix.ui.barMemory("btn-collections") : {},
                 restoreTo: originEl || null,
                 onBack: function () { self.close(); return true; },
                 onOptions: function (node) {
