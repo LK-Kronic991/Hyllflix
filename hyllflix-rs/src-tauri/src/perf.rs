@@ -8,7 +8,7 @@
 
 /// Flags WebView2 takes on its command line. Tauri's own defaults (the --disable-features list) are kept, because
 /// setting additional_browser_args replaces them.
-const FLAGS: [&str; 7] = [
+const FLAGS: [&str; 8] = [
     "--ignore-gpu-blocklist",
     "--enable-gpu-rasterization",
     "--enable-zero-copy",
@@ -16,6 +16,7 @@ const FLAGS: [&str; 7] = [
     "--disable-background-timer-throttling",
     "--disable-backgrounding-occluded-windows",
     "--disable-gpu-process-crash-limit",
+    "--autoplay-policy=no-user-gesture-required", // trailers start with sound from a controller press (not a click)
 ];
 const DISABLE_FEATURES: [&str; 4] = ["msWebOOUI", "msPdfOOUI", "msSmartScreenProtection", "CalculateNativeWinOcclusion"];
 

@@ -1184,8 +1184,8 @@
     var SAVER_POOL_SIZE = 60;
     var SAVER_POOL_TTL_MS = 30 * 60 * 1000;       // a fresh random pick every half hour
     var SAVER_WAKE_GRACE_MS = 450;                // a held d-pad's auto-repeat after waking is swallowed too
-    var SAVER_NO_START = { player: true, upnext: true, stillwatching: true };            // top layers: never start
-    var SAVER_NO_VIEW = { confirm: true, pin: true, player: true, upnext: true, stillwatching: true, settings: true, profiles: true };
+    var SAVER_NO_START = { player: true, upnext: true, stillwatching: true, trailer: true };            // top layers: never start
+    var SAVER_NO_VIEW = { confirm: true, pin: true, player: true, upnext: true, stillwatching: true, settings: true, profiles: true, trailer: true };
 
     var saver = { on: false, lastActivity: Date.now(), checkTimer: null, slideTimer: null, clockTimer: null,
                   pool: [], poolAt: 0, poolUser: "", index: 0, front: 0, current: null, logoImg: null, wokeAt: 0, gen: 0, testMs: 0 };

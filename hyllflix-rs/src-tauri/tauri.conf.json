@@ -18,7 +18,7 @@
         "connect-src": "'self' ipc: http://ipc.localhost http: https: ws: wss:",
         "font-src": "'self' data:",
         "object-src": "'none'",
-        "frame-src": "'none'",
+        "frame-src": "https://www.youtube-nocookie.com",
         "base-uri": "'none'",
         "form-action": "'none'"
       },
