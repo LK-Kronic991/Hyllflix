@@ -118,6 +118,7 @@
                 onSignedIn: function () { showHome(); },
                 onExit: confirmExit,
                 onChangeServer: function () { showLogin("server"); },
+                relocate: function (err) { return relocateServer(err); },
                 onQuickConnect: function () { showLogin("user"); startQuickConnect(); } });
             state.parental = new AuraFlix.Parental({ client: state.client, profiles: state.profiles, nav: state.nav });
             state.parental.load();                                         // device-wide PIN + rating level (disk)
@@ -167,11 +168,55 @@
         }, function (err) {
             if (err.kind === "auth") {                  // token revoked or expired
                 signOutLocal("That profile was signed out. Pick it again to sign in.");
-            } else {                                    // server offline: let the user retry or switch server
-                $("in-server").value = state.client.serverUrl;
-                showLogin("server", err.message);
+                return;
             }
+            return relocateServer(err).then(function (moved) {
+                if (moved) return resumeSession();      // found it at its new address
+                $("in-server").value = state.client.serverUrl;      // server offline: let the user retry or switch server
+                showLogin("server", err.message);
+            });
         });
+    }
+
+    /**
+     * The saved server stopped answering: look for it on the home network in case it moved to a new address (the
+     * router gave it another one). Follows the move only if AuraFlix.jf.movedServer finds exactly one safe new address
+     * and that address answers, without the sign-in token, with this server's id and name. Resolves true when moved.
+     */
+    var relocating = null, relocateFailedAt = 0;
+    function relocateServer(err) {
+        var client = state.client;
+        if (!err || (err.kind !== "network" && err.kind !== "timeout")) return Promise.resolve(false);
+        if (!state.bridge || !state.bridge.discoverServers || !client.serverUrl || !client.serverId) return Promise.resolve(false);
+        if (relocating) return relocating;
+        if (Date.now() - relocateFailedAt < 30000) return Promise.resolve(false);      // just looked: don't keep asking
+        var oldUrl = client.serverUrl, id = client.serverId, name = client.serverName;
+        function no(reason) { state.bridge.log("server move: not followed: " + reason); return false; }
+        state.bridge.log("server move: the saved address isn't answering, looking for the server on the network");
+        relocating = state.bridge.discoverServers().then(function (found) {
+            var r = AuraFlix.jf.movedServer(oldUrl, id, found);
+            if (!r.address) return no(r.reason);
+            return client.request("GET", "/System/Info/Public", { serverUrl: r.address, auth: false, token: "", timeoutMs: 5000 })
+                .then(function (info) {
+                    if (!info || info.Id !== id) return no("the new address answered with another server id");
+                    if (name && (info.ServerName || "") !== name) return no("the new address answered with another server name");
+                    if (client.serverUrl !== oldUrl) return no("the server was changed meanwhile");
+                    client.serverUrl = r.address;
+                    state.bridge.saveSession(client.getSession());
+                    state.bridge.log("server move: followed (same id and name, same network)");
+                    ui.toast("Your server moved to a new address: " + r.address);
+                    return true;
+                }, function (e) { return no("the new address didn't answer (" + e.kind + ")"); });
+        }).then(function (moved) {
+            relocating = null;
+            if (!moved) relocateFailedAt = Date.now();
+            return moved;
+        }, function (e) {
+            relocating = null;
+            relocateFailedAt = Date.now();
+            return no("discovery failed: " + (e && e.message || e));
+        });
+        return relocating;
     }
 
     function persist() {
@@ -1162,6 +1207,7 @@
             afterPlayback({ Id: "" }, { chain: [] });                    // refresh Continue Watching / Next Up in place
         }, function (err) {
             if (err.kind === "auth") signOutLocal("Please sign in again.");
+            else relocateServer(err).then(function (moved) { if (moved) afterPlayback({ Id: "" }, { chain: [] }); });
         });
     }
     function onVisibility() { if (doc.visibilityState === "hidden") onHidden("hidden"); else onShown("visible"); }

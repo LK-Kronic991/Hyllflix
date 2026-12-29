@@ -145,8 +145,13 @@
             return Promise.all([
                 this.loadStore(),
                 this.ctx.client.publicUsers({ signal: abort.signal }).catch(function (err) {
-                    if (err.kind !== "aborted") console.warn("[HyllFlix] /Users/Public failed:", err.message);
-                    return [];
+                    if (err.kind === "aborted") return [];
+                    console.warn("[HyllFlix] /Users/Public failed:", err.message);
+                    if (!self.ctx.relocate) return [];
+                    return self.ctx.relocate(err).then(function (moved) {      // the server may have a new address
+                        if (!moved || abort.signal.aborted) return [];
+                        return self.ctx.client.publicUsers({ signal: abort.signal }).catch(function () { return []; });
+                    });
                 })
             ]).then(function (res) {
                 if (abort.signal.aborted) return;

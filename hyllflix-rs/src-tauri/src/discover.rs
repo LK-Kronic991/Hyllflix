@@ -87,7 +87,9 @@ fn local_addresses() -> Vec<Ipv4Addr> {
     out
 }
 
-/// Asks every adapter's network, collects answers for `wait`, newest duplicates dropped (by server id).
+/// Asks every adapter's network, collects answers for `wait`, repeats dropped (same server id at the same address).
+/// Two different addresses for one id are both kept: the page follows a server to a new address only when the id has
+/// exactly one, so a second device answering with someone else's id stops it instead of winning the race.
 pub fn find(wait: Duration) -> Vec<Found> {
     let mut sockets = Vec::new();
     for ip in local_addresses() {
@@ -121,7 +123,7 @@ pub fn find(wait: Duration) -> Vec<Found> {
             while let Ok((n, from)) = s.recv_from(&mut buf) {
                 got = true;
                 if let Some(f) = parse_reply(&buf[..n]).map(|f| reachable(f, from.ip())) {
-                    if seen.insert(f.id.clone()) {
+                    if seen.insert((f.id.clone(), f.address.to_ascii_lowercase())) {
                         found.push(f);
                     }
                 }

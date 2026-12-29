@@ -156,6 +156,47 @@
         return !/\.(localhost|local|lan|home|internal|home\.arpa|ts\.net)$/.test(h);
     }
 
+    /** [a, b, c, d] for a home-network IPv4 address (10.x, 172.16-31.x, 192.168.x), else null. */
+    function homeIPv4(host) {
+        var m = String(host || "").match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+        if (!m) return null;
+        var o = [+m[1], +m[2], +m[3], +m[4]];
+        if (o.some(function (n) { return n > 255; })) return null;
+        return (o[0] === 10 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168)) ? o : null;
+    }
+
+    /**
+     * The saved server no longer answers: has it moved to a new address on the home network? `found` is what server
+     * discovery heard ([{id, address, name}]). Returns {address} for exactly one safe new address, else {reason}.
+     * Rules: only a server saved by a home-network IP address follows a move, only to another home-network IP address
+     * on the same network (same first three numbers), with the same http / https, and only when every answer with this
+     * server's id agrees on that one address (two different answers for one id = someone else is answering too).
+     * The new address is checked again (id and name) before anything is sent to it.
+     */
+    function movedServer(savedUrl, savedId, found) {
+        var old;
+        try { old = new URL(savedUrl); } catch (e) { return { reason: "the saved address is not valid" }; }
+        var oldIp = homeIPv4(old.hostname);
+        if (!oldIp) return { reason: "the saved address is not a home-network IP address" };
+        if (!savedId) return { reason: "the saved server has no id" };
+        var addresses = [];
+        (found || []).forEach(function (f) {
+            if (!f || f.id !== savedId) return;
+            var a;
+            try { a = normalizeServerUrl(f.address); } catch (e) { a = String(f.address); }
+            if (addresses.indexOf(a) < 0) addresses.push(a);
+        });
+        if (!addresses.length) return { reason: "the server did not answer on this network" };
+        if (addresses.length > 1) return { reason: addresses.length + " different addresses answered for this server" };
+        var url = new URL(addresses[0]);
+        if (addresses[0] === normalizeServerUrl(savedUrl)) return { reason: "the server answered at its saved address" };
+        if (url.protocol !== old.protocol) return { reason: "the new address uses " + url.protocol + " instead of " + old.protocol };
+        var ip = homeIPv4(url.hostname);
+        if (!ip) return { reason: "the new address is not a home-network IP address" };
+        if (ip[0] !== oldIp[0] || ip[1] !== oldIp[1] || ip[2] !== oldIp[2]) return { reason: "the new address is on another network" };
+        return { address: addresses[0] };
+    }
+
     function ticksToSeconds(ticks) { return (ticks || 0) / TICKS_PER_SECOND; }
     function secondsToTicks(seconds) { return Math.round((seconds || 0) * TICKS_PER_SECOND); }
 
@@ -233,7 +274,10 @@
             var base = options.serverUrl || this.serverUrl;
             if (!base) return Promise.reject(JellyfinError("No Jellyfin server configured.", "network"));
             var url = base + path + buildQuery(options.query);
-            var headers = { "Accept": "application/json", "Authorization": this.authorizationHeader(options.token) };
+            // auth: false = a request that needs no sign-in: it never carries the token (it may be going to an address the
+            // user just typed, or one the network suggested)
+            var token = options.token !== undefined ? options.token : (options.auth === false ? "" : undefined);
+            var headers = { "Accept": "application/json", "Authorization": this.authorizationHeader(token) };
             var body;
             if (options.body !== undefined) {
                 headers["Content-Type"] = "application/json";
@@ -889,6 +933,7 @@
     AuraFlix.jf = {
         normalizeServerUrl: normalizeServerUrl,
         isUnencryptedInternet: isUnencryptedInternet,
+        movedServer: movedServer,
         buildQuery: buildQuery,
         ticksToSeconds: ticksToSeconds,
         secondsToTicks: secondsToTicks,
