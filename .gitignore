@@ -3,6 +3,8 @@
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
+!/docs/
 !/RUST_PORT_PLAN.md
 !/addons/
 !/dev/
